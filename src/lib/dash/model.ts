@@ -16,6 +16,7 @@
  *    against the plan.
  */
 
+import { chooseRank } from "./rank-source.ts";
 import { otherForm } from "../tracking/plural.ts";
 import { isGrowthTier, promptTierOf } from "../tracking/prompt-tiers.ts";
 import { effectiveType } from "../tracking/prompt-type.ts";
@@ -123,7 +124,7 @@ function rateOf(rows: readonly RawAnswer[]): number | null {
 }
 
 /** `beta`: the dashboards beta switch (28 Nov 2026, dash/beta-flag.ts). Off, the workspace carries none of the failed-read, place, AI Overview, listing or date-range fields. */
-export type BuildOpts = { plan: PlanShape; sample?: boolean; beta?: boolean };
+export type BuildOpts = { plan: PlanShape; sample?: boolean; beta?: boolean; /** The rank-source switch (rank-source.ts, beta-flag.ts): Search Console's average is the position. */ rank?: boolean };
 
 /**
  * Each plural or singular straight after the keyword it pairs with (18 Oct 2026 brief 2c): the two forms are
@@ -251,6 +252,7 @@ export function buildWorkspace(raw: Raw, opts: BuildOpts): Workspace {
     const curPos = cur?.[1] ?? null;
     const weekAgo = cur ? [...hist].reverse().find(([d]) => d <= addDaysIso(cur[0], -7)) : undefined;
     const change = curPos !== null && weekAgo && weekAgo[1] !== null ? weekAgo[1] - curPos : null;
+    const con = consoleFor(k.keyword, k.search_volume, curPos, cur?.[2] ?? null);
     return {
       id: k.id,
       keyword: k.keyword,
@@ -267,7 +269,8 @@ export function buildWorkspace(raw: Raw, opts: BuildOpts): Workspace {
       change,
       url: cur?.[2] ?? null,
       hist: hist.slice(-30).map(([d, p]) => [d, p]),
-      console: consoleFor(k.keyword, k.search_volume, curPos, cur?.[2] ?? null),
+      console: con,
+      ...(opts.rank ? { rank: chooseRank({ gsc: con.gsc, simPos: curPos, simRead: !!cur }) } : {}),
       addedOn: k.added_on,
       pageChange: pageChangeOf(hist),
       homepage: pathOf(cur?.[2] ?? null) === "/",
@@ -362,6 +365,7 @@ export function buildWorkspace(raw: Raw, opts: BuildOpts): Workspace {
       headVolume: head?.search_volume ?? null,
       headPos: headView?.pos ?? null,
       headRead: headView?.read ?? false,
+      headRank: headView?.rank ?? null,
       headStale: headView?.stale ?? false,
       headReadOn: headView?.readOn ?? null,
       headVaries: headView?.varies ?? false,

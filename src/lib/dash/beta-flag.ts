@@ -27,3 +27,24 @@ export function betaAsk(value: string | null | undefined): "on" | "off" | null {
   if (value === "off") return "off";
   return null;
 }
+
+/**
+ * The rank-source switch (29 Nov 2026, Danny): Search Console's real-search average as a keyword's position, the simulated check
+ * as the fallback. Its own switch, off by default for everyone, so turning the general beta on for all did not turn it on.
+ * `?beta=gsc` sets the reviewer cookie, `?beta=gsc-off` clears it; like the general beta it counts only for a staff session, a demo
+ * link or a view-as link. Set RANK_FOR_ALL true to make it everyone's.
+ */
+export const RANK_FOR_ALL = false;
+/**
+ * The clients the rank source is on for, for everyone who opens their dashboard (29 Nov 2026, Danny: COMMON first; every customer with
+ * Search Console connected only after the report back). Slugs.
+ */
+export const RANK_CLIENTS: readonly string[] = ["common-agency"];
+export const RANK_COOKIE = "ac_rank_beta";
+export const RANK_CODE = "gsc";
+export const rankCookieOn = (value: string | null | undefined): boolean => value === RANK_CODE;
+export function rankAsk(value: string | null | undefined): "on" | "off" | null {
+  if (value === RANK_CODE) return "on";
+  if (value === "gsc-off") return "off";
+  return null;
+}

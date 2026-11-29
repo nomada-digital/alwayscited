@@ -16,7 +16,7 @@ import { defaultAudience } from "@/lib/dash/audience";
 import { knownMetrics } from "@/lib/dash/research";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { clusterKeywords, trimRaw } from "@/lib/dash/model";
-import { betaOn } from "@/lib/dash/beta";
+import { betaOn, rankBetaOn } from "@/lib/dash/beta";
 import { pageData } from "@/lib/dash/page-data";
 import { placeholdersFor } from "@/lib/dash/placeholder-io";
 import type { Placeholders } from "@/lib/dash/placeholder";
@@ -45,7 +45,7 @@ export default async function Google({ params }: { params: Promise<{ client: str
       <PageHead micro={<>Search positions · Google, {ws.client.market}</>} title="Where you rank" intro="Tracked keywords are checked on Google every morning. The rest come from your monthly ranking snapshot, sorted into your keyword groups." />
       <Nudges ws={ws} base={base} ctx={nudge} only={["to-cited"]} />
       {rolling ? <p className="muted" style={{ fontSize: 13, margin: "0 0 12px" }}><span className="pill warn">{longDay(rolling.from)} to {longDay(rolling.to)}</span> {rolling.note}.</p> : null}
-      <KeywordManager slug={slug} base={base} initial={trimRaw(raw)} plan={planShape()} demo={demo} metrics={metrics} audience={audience} placeholders={placeholders} beta={beta} />
+      <KeywordManager slug={slug} base={base} initial={trimRaw(raw)} plan={planShape()} demo={demo} metrics={metrics} audience={audience} placeholders={placeholders} beta={beta} rank={await rankBetaOn(slug)} />
       <SerpChances slug={slug} base={base} initial={trimRaw(raw)} plan={planShape()} demo={demo} />
       {situations.length ? (
         <div className="dash-card">
