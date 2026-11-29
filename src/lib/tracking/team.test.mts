@@ -389,5 +389,10 @@ test("staff are hidden from the customer's team list, and the migration adds tea
   assert.match(mig, /'team@nomadadigital\.co\.uk', 'Nomada staff \(read-only\)', 'viewer'/);
   assert.match(mig, /after insert on public\.accounts/);
   assert.match(mig, /revoke all on function public\.add_default_staff_member\(\) from public, anon, authenticated/);
-  assert.ok(!/data@nomadadigital/.test(mig), "data@ gets no dashboard login");
+  // 29 Nov 2026 (later): Danny made data@ the default staff member instead; 20261129020000 switches the trigger and the rows.
+  const sw = readFileSync(new URL("../../../supabase/migrations/20261129020000_default_staff_member_data.sql", import.meta.url), "utf8");
+  assert.match(sw, /values \(new\.id, 'data@nomadadigital\.co\.uk', 'Nomada staff \(read-only\)', 'viewer'/);
+  assert.match(sw, /set removed_at = now\(\), removed_by = 'default-staff-switch'/);
+  assert.ok(!/delete from/i.test(sw), "team@'s rows are removed by removed_at, never deleted");
+  assert.match(sw, /revoke all on function public\.add_default_staff_member\(\) from public, anon, authenticated/);
 });
