@@ -7,6 +7,7 @@ import TierName from "@/components/TierName";
 import { pageData } from "@/lib/dash/page-data";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ADMIN_LIMITS } from "@/lib/tracking/decide";
+import { isStaffEmail } from "@/lib/dash/staff";
 import { NAME_PART_MAX, TEAM_WHY, fullName, readTeam, teamPowers, teamWhy } from "@/lib/tracking/team";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,8 @@ export default async function Settings({ params, searchParams }: { params: Promi
     // The account is read here, server-side only, to read the team; it is never rendered (as the member route reads it).
     const { data: row, error: aErr } = await supabaseAdmin().from("client_domains").select("account_id").eq("id", raw.client.id).maybeSingle();
     const t = row && !aErr ? await readTeam(supabaseAdmin(), row.account_id as string) : null;
-    team = t && typeof t !== "string" ? t.rows.filter((r) => r.removed_at === null && (!r.clients || r.clients.includes(raw.client.id))) : null;
+    // Nomada staff (data@ by default, the owner's and the CSM's own rows) are on every dashboard and are never listed to the customer (29 Nov 2026).
+    team = t && typeof t !== "string" ? t.rows.filter((r) => r.removed_at === null && (!r.clients || r.clients.includes(raw.client.id)) && !isStaffEmail(r.email)) : null;
     if (team === null) console.error(`[settings] ${slug}: ${aErr ? `Could not read the account: ${aErr.message}` : !row ? "no client_domains row" : typeof t === "string" ? t : "no team"}`);
   }
   const done = typeof sp.team === "string" ? (DONE[sp.team] ?? null) : null;

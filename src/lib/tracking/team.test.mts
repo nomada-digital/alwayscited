@@ -385,6 +385,9 @@ test("Nomada staff take no seat: a dashboard with ten customers and team@ on it 
 test("staff are hidden from the customer's team list, and the migration adds team@ as a read-only viewer to every account", () => {
   const settings = readFileSync(new URL("./settings-data.ts", import.meta.url), "utf8");
   assert.match(settings, /\.filter\(\(r\) => !isStaffEmail\(r\.email as string\)\)/);
+  // The page that lists the team to a customer reads readTeam itself, so it hides staff too (found 29 Nov 2026 on the first live check).
+  const page = readFileSync(new URL("../../app/dashboards/[client]/settings/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /includes\(raw\.client\.id\)\) && !isStaffEmail\(r\.email\)\)/);
   const mig = readFileSync(new URL("../../../supabase/migrations/20261129010000_default_staff_member.sql", import.meta.url), "utf8");
   assert.match(mig, /'team@nomadadigital\.co\.uk', 'Nomada staff \(read-only\)', 'viewer'/);
   assert.match(mig, /after insert on public\.accounts/);
