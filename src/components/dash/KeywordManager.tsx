@@ -35,9 +35,9 @@ function Kd({ kd }: { kd: number | null | undefined }) {
  * one click to track any of them into a chosen cluster and group. Research
  * goes through /api/dash/[client]/keywords, capped per client per day.
  */
-export default function KeywordManager({ slug, base, initial, plan, demo, metrics: known, audience: startAudience = "all", placeholders, beta = false, rank = false }: { slug: string; base: string; initial: Raw; plan: PlanShape; demo: boolean; metrics: Metrics; audience?: Audience; placeholders?: Placeholders; beta?: boolean; rank?: boolean }) {
+export default function KeywordManager({ slug, base, initial, plan, demo, metrics: known, audience: startAudience = "all", placeholders, beta = false }: { slug: string; base: string; initial: Raw; plan: PlanShape; demo: boolean; metrics: Metrics; audience?: Audience; placeholders?: Placeholders; beta?: boolean }) {
   const { shown, run, toasts, dismiss, undo } = useOps(slug, initial, plan, demo);
-  const ws = useMemo(() => buildWorkspace(shown, { plan, beta, rank }), [shown, plan, beta, rank]);
+  const ws = useMemo(() => buildWorkspace(shown, { plan, beta }), [shown, plan, beta]);
   const [metrics, setMetrics] = useState<Metrics>(known);
   // By position, each plural or singular straight after its keyword (brief 2c: side by side, never averaged).
   const allTracked = ws.clusters.flatMap((c) => clusterKeywords(c).map((k) => ({ ...k, cluster: c }))).filter((k) => k.src === "tracked");
@@ -100,7 +100,7 @@ export default function KeywordManager({ slug, base, initial, plan, demo, metric
                       })()}</td>
                       <td className="r num">{(k.volume ?? m?.volume)?.toLocaleString("en-GB") ?? "-"}</td>
                       <td><Kd kd={m?.kd} /></td>
-                      <td className="r">{k.addedOn && k.addedOn > ws.today ? <span className="pill accent">Tomorrow</span> : <PositionCell rank={k.rank} pos={k.pos} read={!!k.read} varies={k.varies} stale={k.stale} readOn={k.readOn} place={k.place} gsc={k.console.gsc} aio={k.aio} listed={k.listed} />}</td>
+                      <td className="r">{k.addedOn && k.addedOn > ws.today ? <span className="pill accent">Tomorrow</span> : <PositionCell pos={k.pos} read={!!k.read} varies={k.varies} stale={k.stale} readOn={k.readOn} place={k.place} gsc={k.console.gsc} aio={k.aio} listed={k.listed} />}</td>
                       <td className="r"><Change n={k.change} /></td>
                       <td><Spark values={k.hist.map(([, p]) => p)} invert width={80} height={22} /></td>
                       <td className="muted" style={{ fontSize: 12.5, maxWidth: 240, overflowWrap: "anywhere" }}>{pathOf(k.url) ?? "-"}{k.pageChange ? <div className="sub"><span className="pill warn">Page changed {longDay(k.pageChange.on)}</span></div> : null}</td>

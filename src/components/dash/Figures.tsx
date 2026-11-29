@@ -1,11 +1,10 @@
-import type { RankFigure } from "@/lib/dash/rank-source";
 import Link from "next/link";
 
 import EngineLogo from "@/components/EngineLogo";
 import { ENGINE_SPECS, type Engine } from "@/lib/scan/engines";
 import { fullness } from "@/lib/dash/allowance";
 import { targetLabel } from "@/lib/dash/target";
-import { consoleFallback } from "@/lib/dash/console-fallback";
+import { type ConsoleLine, RANK_DIFF_PLACES, consoleLine } from "@/lib/dash/rank-source";
 
 /**
  * The dashboards host's small figures. No hooks, so both server pages and the
@@ -36,21 +35,20 @@ export function consoleRange(g: { from?: string; to?: string } | null | undefine
   return g?.from && g?.to ? `${longDay(g.from)} to ${longDay(g.to)}` : null;
 }
 
-/** Search Console's average position, labelled as such with the days it covers (27 Nov 2026, Danny: keep the label, add the date range). */
-export function ConsolePos({ pos, range }: { pos: number; range?: string | null }) {
-  // No dates (the dashboards beta is off, or the figure carries none): the label as it has always read.
-  if (!range) {
-    return (
-      <>
-        <span className={`pos ${pos <= 3 ? "top3" : pos <= 10 ? "top10" : ""}`}>{pos}</span>
-        <div className="faint" style={{ fontSize: 11.5 }} title="Google's average position for this search and page over the last 28 days, from your Search Console. Shown because today's live reading failed or disagreed.">Search Console</div>
-      </>
-    );
-  }
+/**
+ * Search Console's average under a position (29 Nov 2026, Danny; rank-source.ts): a second line, never the position itself, and only
+ * drawn when the keyword has enough impressions to mean something. Flagged when it is far from the daily check.
+ */
+export function ConsoleUnder({ line, daily }: { line: ConsoleLine | null; daily?: string }) {
+  if (!line) return null;
+  const range = consoleRange(line) ?? "last 28 days";
   return (
     <>
-      <span className={`pos ${pos <= 3 ? "top3" : pos <= 10 ? "top10" : ""}`}>{pos}</span>
-      <div className="faint" style={{ fontSize: 11.5 }} title={`Google's average position for this search and page, ${range}, from your Search Console. Shown because today's live reading failed or disagreed.`}>Search Console average, {range}</div>
+      <div className="faint" style={{ fontSize: 11.5, marginTop: 3 }} title={`Google's average position for this search across real searches, ${range}, from your Search Console (${line.impr.toLocaleString("en-GB")} impressions). It moves with where and how people search, so the position above stays our own check of Google, read from one fixed place and device every time.`}>
+        <span style={{ display: "inline-flex", verticalAlign: "-1px", marginRight: 4 }}><EngineLogo engine="google_aio" size={10} /></span>
+        Search Console, real searches, {range}: <span className="num" style={{ fontWeight: 700, color: "var(--ink)" }}>{line.pos}</span>
+      </div>
+      {line.differs ? <div style={{ marginTop: 3 }}><span className="pill warn" style={{ fontSize: 11 }} title={`Our check of Google ${daily ?? "and Search Console"}${daily ? `, and Search Console's average across real searches is ${line.pos}` : " disagree"}. They are more than ${RANK_DIFF_PLACES} places apart, which usually means the result changes a lot with where the search is made.`}>The two differ</span></div> : null}
     </>
   );
 }
@@ -60,13 +58,13 @@ export function ConsolePos({ pos, range }: { pos: number; range?: string | null 
  * or listed on a third-party page in the top 10 (the craftcms.com partner page for COMMON). Kept apart from the position, which is
  * only ever the client's own domain, so the numbers stay honest and the visibility is still visible.
  */
-export function Visibility({ aio, listed, seen = false }: { aio?: { shown: boolean; named: boolean } | null; listed?: { rank: number; domain: string; url: string | null }[]; seen?: boolean }) {
+export function Visibility({ aio, listed }: { aio?: { shown: boolean; named: boolean } | null; listed?: { rank: number; domain: string; url: string | null }[] }) {
   const l = listed?.[0];
   if (!aio?.named && !l) return null;
   return (
     <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end", marginTop: 4 }}>
-      {aio?.named ? <span className="pill good" style={{ fontSize: 11 }} title="Google's AI Overview for this search names you or cites your site. This is not a position.">Named in AI Overview{seen ? " (seen in a recent check)" : ""}</span> : null}
-      {l ? <span className="pill accent" style={{ fontSize: 11 }} title={`A page on ${l.domain} that names you is #${l.rank} in Google for this search. It is not your own site's position.${l.url ? ` ${l.url}` : ""}`}>Listed via {l.domain}{seen ? " (seen in a recent check)" : ` (#${l.rank})`}</span> : null}
+      {aio?.named ? <span className="pill good" style={{ fontSize: 11 }} title="Google's AI Overview for this search names you or cites your site. This is not a position.">Named in AI Overview</span> : null}
+      {l ? <span className="pill accent" style={{ fontSize: 11 }} title={`A page on ${l.domain} that names you is #${l.rank} in Google for this search. It is not your own site's position.${l.url ? ` ${l.url}` : ""}`}>Listed via {l.domain} (#{l.rank})</span> : null}
     </div>
   );
 }
@@ -75,55 +73,38 @@ export function Visibility({ aio, listed, seen = false }: { aio?: { shown: boole
  * A tracked keyword's Google figure. A read that failed today says so ("Couldn't read today", with the last reading beneath) rather
  * than showing yesterday's position or "Not in top 100"; "Not in top 100" is only ever a read that worked and did not find the site.
  */
-export function PositionCell(p: { rank?: RankFigure | null; pos: number | null; read: boolean; varies?: boolean; stale?: boolean; readOn?: string | null; place?: string | null; gsc?: { pos: number | null; impr: number; from?: string; to?: string } | null; aio?: { shown: boolean; named: boolean } | null; listed?: { rank: number; domain: string; url: string | null }[] }) {
-  const fb = consoleFallback({ pos: p.pos, read: p.read, varies: p.varies || p.stale, gsc: p.gsc });
-  const range = consoleRange(p.gsc);
+export function PositionCell(p: { pos: number | null; read: boolean; varies?: boolean; stale?: boolean; readOn?: string | null; place?: string | null; gsc?: { pos: number | null; impr: number; from?: string; to?: string } | null; aio?: { shown: boolean; named: boolean } | null; listed?: { rank: number; domain: string; url: string | null }[] }) {
+  // The daily check is always the position; Search Console is the line beneath it (rank-source.ts).
+  const line = consoleLine({ gsc: p.gsc, pos: p.pos, read: p.read && !p.stale });
   let main: React.ReactNode;
-  if (p.rank?.source === "gsc") {
-    // The rank-source switch (rank-source.ts): Search Console's average over real searches is the position.
-    const r = p.rank;
-    main = (
-      <>
-        <span className={`pos ${r.pos! <= 3 ? "top3" : r.pos! <= 10 ? "top10" : ""}`}>{r.pos}</span>
-        <div className="faint" style={{ fontSize: 11.5 }} title={`Google's average position for this search across real searches${r.from && r.to ? `, ${longDay(r.from)} to ${longDay(r.to)}` : ""}, from your Search Console, over ${r.gscImpr} impression${r.gscImpr === 1 ? "" : "s"}.`}>Search Console (real searches){r.from && r.to ? `, ${longDay(r.from)} to ${longDay(r.to)}` : ""}</div>
-        {r.differs ? <div style={{ marginTop: 2 }}><span className="pill warn" style={{ fontSize: 11 }} title={`Our simulated check of Google found ${r.sim === null ? "no result in the top 100" : `#${r.sim}`}. Search Console is real searches, so it is shown.`}>simulated check differs</span></div> : null}
-      </>
-    );
-  } else if (p.rank?.source === "sim" && p.rank.pos !== null) {
-    main = (
-      <>
-        <Pos pos={p.rank.pos} />
-        <div className="faint" style={{ fontSize: 11.5 }} title="Search Console has no impressions for this search, so this is our simulated check of Google, not real searches.">Simulated check</div>
-      </>
-    );
-  } else if (p.stale) {
+  if (p.stale) {
     main = (
       <>
         <span className="muted" style={{ fontSize: 12.5 }} title="Google could not be read for this search on the latest check, so no position is shown for today.">Couldn&apos;t read today</span>
         {p.readOn ? <div className="faint" style={{ fontSize: 11.5 }}>Last read {longDay(p.readOn)}: {p.pos === null ? "not in top 100" : `#${p.pos}`}</div> : null}
-        {fb !== null ? <div style={{ marginTop: 4 }}><ConsolePos pos={fb} range={range} /></div> : null}
       </>
     );
-  } else if (fb !== null) main = <ConsolePos pos={fb} range={range} />;
-  else if (p.pos !== null) main = <><Pos pos={p.pos} />{p.varies ? <VariesNote /> : null}</>;
+  } else if (p.pos !== null) main = <><Pos pos={p.pos} />{p.varies ? <VariesNote /> : null}</>;
   else if (p.read) main = <span className="muted" style={{ fontSize: 12.5 }} title="Google was read and your site is not in its top 100 for this search">Not in top 100</span>;
   else main = <span className="faint" style={{ fontSize: 12.5 }}>Not read yet</span>;
   return (
     <>
       {main}
       {p.place && p.read ? <div className="faint" style={{ fontSize: 11.5 }} title={`Read as a searcher in ${p.place}, because the search names it.`}>Read for {p.place}</div> : null}
-      <Visibility aio={p.aio} listed={p.listed} seen={!!p.rank} />
+      <ConsoleUnder line={line} daily={dailySays(p.pos)} />
+      <Visibility aio={p.aio} listed={p.listed} />
     </>
   );
 }
 
-/** A tracked keyword's Google slot: its position (with the note when the sources disagreed), else what is known. */
+const dailySays = (pos: number | null) => (pos === null ? "did not find you in Google's top 100" : `found you at #${pos}`);
+
+/** A keyword's Google slot away from the tracked table: its position (with the note when the sources disagreed), else what is known, and Search Console beneath. */
 export function GooglePos({ pos, read, varies, gsc }: { pos: number | null; read: boolean; varies?: boolean; gsc?: { pos: number | null; impr: number; from?: string; to?: string } | null }) {
-  const fb = consoleFallback({ pos, read, varies, gsc });
-  if (fb !== null) return <ConsolePos pos={fb} range={consoleRange(gsc)} />;
-  if (pos !== null) return <><Pos pos={pos} />{varies ? <VariesNote /> : null}</>;
-  if (read) return <Pos pos={null} />;
-  return <span className="faint" style={{ fontSize: 12 }}>Not read yet</span>;
+  const under = <ConsoleUnder line={consoleLine({ gsc, pos, read })} daily={dailySays(pos)} />;
+  if (pos !== null) return <><Pos pos={pos} />{varies ? <VariesNote /> : null}{under}</>;
+  if (read) return <><Pos pos={null} />{under}</>;
+  return <><span className="faint" style={{ fontSize: 12 }}>Not read yet</span>{under}</>;
 }
 
 /** A cluster's target page (target.ts): the page placements point at, or a plain "not chosen yet". */

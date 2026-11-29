@@ -1,48 +1,46 @@
 /**
- * Which figure is a keyword's Google position (29 Nov 2026, Danny): the simulated check (DataForSEO) could not reproduce what people
- * in York see, so the primary rank is Search Console's average position, which is real searches. Pure.
+ * Which figure is a keyword's Google position (29 Nov 2026, Danny, replacing the Search-Console-first trial of the same day): the
+ * daily check is the position for every client, because it reads Google from one fixed place and device every time, where Search
+ * Console's average "can be all over the place". Search Console is a second line beneath it, and only when it is worth reading. Pure.
  *
- *   - Search Console has impressions for the keyword: that average is the position, labelled "Search Console (real searches)".
- *   - It has none: the simulated check stands in, labelled "Simulated check", or nothing when it has not read either.
- *   - Both, and they are more than 5 places apart: Search Console is shown and "simulated check differs" is flagged.
+ *   - The position is always the daily check's reading (or what it says when it found nothing or could not read).
+ *   - Search Console's average is shown under it, labelled "Search Console, real searches" with its dates, only when the keyword has
+ *     CONSOLE_LINE_MIN_IMPRESSIONS or more impressions over those 28 days. Fewer, and it is not shown at all.
+ *   - Both, and they are more than RANK_DIFF_PLACES apart: the line is flagged.
  *
- * The simulated check's AI Overview and "listed via" findings are never a position: they are shown as "seen in a recent check".
+ * This replaces the older stand-in (console-fallback.ts, 16 Nov 2026), where Search Console took the position's place when the daily
+ * read failed or found nothing: it never takes the position's place now.
  */
 export const RANK_DIFF_PLACES = 5;
-/** A simulated read that found no result in the top 100, set against Search Console, counts as this far down. */
+export const CONSOLE_LINE_MIN_IMPRESSIONS = 50;
+/** A daily read that found no result in the top 100, set against Search Console, counts as this far down. */
 const NOT_FOUND_AS = 101;
 
-export type RankFigure = {
-  pos: number | null;
-  source: "gsc" | "sim" | null;
-  /** Both exist and are more than RANK_DIFF_PLACES apart. */
-  differs: boolean;
-  /** The simulated check's position when it was read (null: not read, or not in the top 100). */
-  sim: number | null;
-  simRead: boolean;
-  gscImpr: number;
+export type ConsoleLine = {
+  /** Search Console's average position, to one decimal place. */
+  pos: number;
+  impr: number;
   from?: string;
   to?: string;
+  /** The daily check read Google today and is more than RANK_DIFF_PLACES from this average. */
+  differs: boolean;
 };
 
-export function chooseRank(p: {
+export function consoleLine(p: {
   gsc: { pos: number | null; impr: number; from?: string; to?: string } | null | undefined;
-  simPos: number | null;
-  simRead: boolean;
-}): RankFigure {
-  const usable = !!p.gsc && p.gsc.pos != null && p.gsc.impr > 0;
-  if (usable) {
-    const gscPos = Math.round(p.gsc!.pos! * 10) / 10;
-    const simAs = p.simPos ?? (p.simRead ? NOT_FOUND_AS : null);
-    return {
-      pos: gscPos,
-      source: "gsc",
-      differs: simAs !== null && Math.abs(gscPos - simAs) > RANK_DIFF_PLACES,
-      sim: p.simPos,
-      simRead: p.simRead,
-      gscImpr: p.gsc!.impr,
-      ...(p.gsc!.from && p.gsc!.to ? { from: p.gsc!.from, to: p.gsc!.to } : {}),
-    };
-  }
-  return { pos: p.simPos, source: p.simRead ? "sim" : null, differs: false, sim: p.simPos, simRead: p.simRead, gscImpr: 0 };
+  /** The daily check's position (null: not in the top 100, or not read). */
+  pos: number | null;
+  /** Whether the daily check has a current reading to compare with (false: never read, or today's read failed). */
+  read: boolean;
+}): ConsoleLine | null {
+  const g = p.gsc;
+  if (!g || g.pos == null || g.impr < CONSOLE_LINE_MIN_IMPRESSIONS) return null;
+  const pos = Math.round(g.pos * 10) / 10;
+  const daily = !p.read ? null : (p.pos ?? NOT_FOUND_AS);
+  return {
+    pos,
+    impr: g.impr,
+    ...(g.from && g.to ? { from: g.from, to: g.to } : {}),
+    differs: daily !== null && Math.abs(pos - daily) > RANK_DIFF_PLACES,
+  };
 }

@@ -229,8 +229,6 @@ export type KeywordView = {
   aio?: { shown: boolean; named: boolean } | null;
   /** Third-party pages in the top 10 that name the client (a directory listing): visibility that is not the client's own position. */
   listed?: ListedHit[];
-  /** With the rank-source switch on: which figure is the position, and whether the simulated check disagrees (rank-source.ts). */
-  rank?: import("./rank-source.ts").RankFigure;
   change: number | null;
   url: string | null;
   hist: [Day, number | null][];
@@ -293,7 +291,6 @@ export type ClusterView = {
   /** Whether the head keyword has a reading, and whether our two sources disagreed on it (lib/tracking/crosscheck.ts). */
   headRead: boolean;
   /** 27 Nov 2026: the head keyword was last read before the latest run (today's read failed), and on which day. */
-  headRank: import("./rank-source.ts").RankFigure | null;
   headStale: boolean;
   headReadOn: Day | null;
   headVaries: boolean;

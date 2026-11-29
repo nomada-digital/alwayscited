@@ -6,7 +6,7 @@ import { appHost, appOrigin, internalPath, isAppHost, passesThrough, stripPrefix
 import { constantTimeEqual, decodeBasicAuth } from "@/lib/constant-time";
 import { isPrefetch } from "@/lib/prefetch";
 import { previewPath } from "@/lib/hub-preview";
-import { BETA_CODE, BETA_COOKIE, BETA_MAX_AGE_S, BETA_PARAM, RANK_CODE, RANK_COOKIE, betaAsk, rankAsk } from "@/lib/dash/beta-flag";
+import { BETA_CODE, BETA_COOKIE, BETA_MAX_AGE_S, BETA_PARAM, betaAsk } from "@/lib/dash/beta-flag";
 import { DEMO_HEADER, VIEW_HEADER, dashInternal, dashOrigin, dashPathForApp, dashStrip, demoPath, demoSlug, isDashHost, isPreviewDeploy, viewPath } from "@/lib/dash/host";
 
 /**
@@ -105,14 +105,11 @@ export function proxy(request: NextRequest) {
   // The dashboards beta switch (28 Nov 2026, dash/beta-flag.ts): `?beta=ac28` sets the reviewer's cookie, `?beta=off` clears it, and
   // either way the parameter is dropped from the address. Only where the dashboards are served (their host, or a preview).
   const ask = betaAsk(request.nextUrl.searchParams.get(BETA_PARAM));
-  const rank = rankAsk(request.nextUrl.searchParams.get(BETA_PARAM));
-  if ((ask || rank) && (isDashHost(host) || isPreviewDeploy())) {
+  if (ask && (isDashHost(host) || isPreviewDeploy())) {
     const to = request.nextUrl.clone();
     to.searchParams.delete(BETA_PARAM);
     const res = NextResponse.redirect(to, 307);
-    if (ask) res.cookies.set({ name: BETA_COOKIE, value: ask === "on" ? BETA_CODE : "", httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: ask === "on" ? BETA_MAX_AGE_S : 0 });
-    // The rank-source switch (dash/beta-flag.ts): `?beta=gsc` on, `?beta=gsc-off` off.
-    if (rank) res.cookies.set({ name: RANK_COOKIE, value: rank === "on" ? RANK_CODE : "", httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: rank === "on" ? BETA_MAX_AGE_S : 0 });
+    res.cookies.set({ name: BETA_COOKIE, value: ask === "on" ? BETA_CODE : "", httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: ask === "on" ? BETA_MAX_AGE_S : 0 });
     res.headers.set("cache-control", "no-store");
     return res;
   }
