@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isStaffEmail } from "@/lib/dash/staff";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 import { scopesFrom, sees } from "./scope.ts";
@@ -63,6 +64,8 @@ export async function loadSettings(clientId: string): Promise<SettingsData> {
     scoping: true,
     aliases: (row.brand_aliases ?? []).filter(Boolean),
     members: rows
+      // Nomada staff are on every dashboard's team (team@ by default, plus the owner's and the CSM's own rows) and are never shown to the customer (29 Nov 2026).
+      .filter((r) => !isStaffEmail(r.email as string))
       .filter((r) => sees(scopes.get(String(r.id)), clientId))
       .map((r) => ({
         email: r.email as string,

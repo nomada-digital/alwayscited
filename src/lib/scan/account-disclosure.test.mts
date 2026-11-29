@@ -649,6 +649,7 @@ test("no live SQL function takes a whole row", () => {
 const SQL_NAMES_COLUMN: Record<string, string> = {
   hub_customer: "joins on account_id to read the account's email and members; never returns it",
   hub_view_as: "filters dashboard_members on account_id to find the owner; returns token, slug and expires_at only",
+  add_default_staff_member: "an after-insert trigger on accounts (29 Nov 2026): writes team@'s read-only row under the new account's id; returns the new row to the trigger machinery, never to a caller, and is not granted to anon or authenticated",
 };
 
 test(`no live SQL function names ${COLUMN}`, () => {

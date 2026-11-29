@@ -4,6 +4,7 @@ import { APP_LIMITS } from "../../config/contact.ts";
 import { isPlausibleEmail, normalizeEmail } from "../email-address.ts";
 import { appPath } from "../app-host.ts";
 import { dashLink } from "../dash/host.ts";
+import { isStaffEmail } from "../dash/staff.ts";
 import { count } from "../plural.ts";
 import { type ClientScope, type InviteScope, addScope, clearScope, dropScope, readScopes, sees } from "./scope.ts";
 
@@ -141,6 +142,8 @@ export function removeKind(row: TeamRow): RemoveKind {
 }
 
 const live = (rows: TeamRow[]) => rows.filter((r) => r.removed_at === null);
+/** The members who take one of a dashboard's MEMBERS_PER_CLIENT seats: Nomada staff (team@, the owner's and the CSM's own rows) take none (29 Nov 2026). */
+const seated = (rows: TeamRow[]) => live(rows).filter((r) => !isStaffEmail(r.email));
 
 /**
  * Every refusal's words, once, by a code the route carries back in the URL
@@ -209,7 +212,7 @@ export const teamPowers = (role: string) => ({ invite: !refuseActorOn(role, "inv
 export function refuseInvite(p: { rows: TeamRow[]; email: string; invitesToday: number }): string | null {
   const row = p.rows.find((r) => r.email === p.email);
   if (row && row.removed_at === null) return TEAM_WHY.already;
-  if (live(p.rows).length >= MEMBERS_PER_CLIENT) return TEAM_WHY.full;
+  if (seated(p.rows).length >= MEMBERS_PER_CLIENT) return TEAM_WHY.full;
   if (p.invitesToday >= INVITES_PER_OWNER_PER_DAY) return TEAM_WHY.limit;
   return null;
 }
@@ -224,7 +227,7 @@ export function refuseInvite(p: { rows: TeamRow[]; email: string; invitesToday: 
 export function refuseEveryClient(p: { rows: TeamRow[]; email: string; clientIds: readonly string[] }): string | null {
   const full = p.clientIds.some((id) => {
     const there = onClient(live(p.rows), id);
-    return !there.some((r) => r.email === p.email) && there.length >= MEMBERS_PER_CLIENT;
+    return !there.some((r) => r.email === p.email) && there.filter((r) => !isStaffEmail(r.email)).length >= MEMBERS_PER_CLIENT;
   });
   return full ? TEAM_WHY.fullOther : null;
 }

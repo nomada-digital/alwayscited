@@ -372,3 +372,22 @@ test("agency door: every other change is planTeam's, with the staff member as th
   assert.equal(staff({ op: "invite", email: "new@client-a.example", role: "viewer", invitesToday: INVITES_PER_OWNER_PER_DAY }), TEAM_WHY.limit, "staff are capped a day as an owner is");
   assert.equal((staff({ op: "invite", email: "new@client-a.example", role: "editor" }) as { op: string }).op, "invite");
 });
+
+test("Nomada staff take no seat: a dashboard with ten customers and team@ on it still takes an invite only up to its limit", () => {
+  const row = (email: string, role = "viewer") => ({ email, role, removed_at: null });
+  const customers = Array.from({ length: MEMBERS_PER_CLIENT - 1 }, (_, i) => row(`c${i}@tallyroo.com`));
+  const staff = [row("team@nomadadigital.co.uk"), row("kev@nomadadigital.co.uk"), row("danny@nomadadigital.co.uk", "owner")];
+  assert.equal(refuseInvite({ rows: [...customers, ...staff], email: "new@tallyroo.com", invitesToday: 0 }), null, "nine customers plus three staff: room for the tenth");
+  assert.equal(refuseInvite({ rows: [...customers, row("c9@tallyroo.com"), ...staff], email: "new@tallyroo.com", invitesToday: 0 }), TEAM_WHY.full, "ten customers: full, staff or not");
+  assert.equal(refuseEveryClient({ rows: [...customers, ...staff].map((r) => ({ ...r, clients: null })), email: "new@tallyroo.com", clientIds: ["c1"] }), null);
+});
+
+test("staff are hidden from the customer's team list, and the migration adds team@ as a read-only viewer to every account", () => {
+  const settings = readFileSync(new URL("./settings-data.ts", import.meta.url), "utf8");
+  assert.match(settings, /\.filter\(\(r\) => !isStaffEmail\(r\.email as string\)\)/);
+  const mig = readFileSync(new URL("../../../supabase/migrations/20261129010000_default_staff_member.sql", import.meta.url), "utf8");
+  assert.match(mig, /'team@nomadadigital\.co\.uk', 'Nomada staff \(read-only\)', 'viewer'/);
+  assert.match(mig, /after insert on public\.accounts/);
+  assert.match(mig, /revoke all on function public\.add_default_staff_member\(\) from public, anon, authenticated/);
+  assert.ok(!/data@nomadadigital/.test(mig), "data@ gets no dashboard login");
+});
