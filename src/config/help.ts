@@ -320,7 +320,7 @@ export function helpContent(trialOn: boolean = TRIAL.enabled): HelpContent {
             // (support.google.com/websearch/answer/12412910, no updated date shown, read 13 Oct 2026): results can be
             // personalised from your activity, signed in, and customised signed out unless turned off; location and
             // device change results too. position-slot.test.mts holds the request, the runner's read and the organic filter.
-            "Each reading is a Google search for your market, the UK or the US, made on desktop. We send no Google account, cookies or search history with it. Only Google's ordinary (organic) results count: a place in the map results, an ad or a link in an AI Overview is not a position here. A search you make yourself can show you in a different place: Google says your results can be personalised from your own activity, and that location and device change results too.",
+            "Each reading is a Google search for your market, the UK or the US, made on desktop. A search that names a town or county, such as York or Leeds, is read from that place and on a phone, which is how most local searches are made. We send no Google account, cookies or search history with it. Only Google's ordinary (organic) results count: a place in the map results, an ad or a link in an AI Overview is not a position here. A search you make yourself can show you in a different place: Google says your results can be personalised from your own activity, and that location and device change results too.",
           ],
         },
       ],

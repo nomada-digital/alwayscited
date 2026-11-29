@@ -190,7 +190,7 @@ function collectCitations(
 type AioRef = { source?: string; domain?: string; url?: string; title?: string };
 type AioElement = { text?: string; references?: AioRef[] };
 type AioItem = { type: string; markdown?: string; items?: AioElement[]; references?: AioRef[] };
-type OrganicItem = { type?: string; rank_group?: number; rank_absolute?: number; domain?: string; url?: string; breadcrumb?: string; website_name?: string };
+type OrganicItem = { type?: string; rank_group?: number; rank_absolute?: number; domain?: string; url?: string; breadcrumb?: string; website_name?: string; title?: string; description?: string };
 
 /**
  * The organic results, from the same response as the Overview. The request is
@@ -211,6 +211,33 @@ function collectOrganic(items: OrganicItem[]): OrganicHit[] {
     const rank = typeof i.rank_group === "number" ? i.rank_group : i.rank_absolute;
     if (!domain || typeof rank !== "number") continue;
     out.push({ domain, url: i.url ?? null, rank });
+  }
+  return out;
+}
+
+/**
+ * The organic results as they came, for the keyword read (27 Nov 2026). Only items of type "organic" with a rank are results.
+ * A result behind a google.com/goto link has its site read off the breadcrumb, but NO url: the breadcrumb is page titles
+ * ("Blog"), so a url built from it was a guess ("expression37.co.uk/Blog", the site's home page for a cut one). `goto` keeps the
+ * redirect so the page can be resolved (goto.ts) where it matters; until then it is unknown.
+ */
+export type OrganicDetail = OrganicHit & { goto: string | null; title: string | null; description: string | null; wrapped: boolean };
+export function parseOrganicDetailed(result: Record<string, unknown> | undefined | null): OrganicDetail[] {
+  const out: OrganicDetail[] = [];
+  for (const i of ((result?.items as OrganicItem[] | undefined) ?? [])) {
+    if (i.type !== "organic") continue;
+    const rank = typeof i.rank_group === "number" ? i.rank_group : i.rank_absolute;
+    if (typeof rank !== "number") continue;
+    const base = { rank, title: i.title ?? null, description: i.description ?? null };
+    if (wrappedLink(i.url ?? null)) {
+      const shown = unwrapByCrumb(i.breadcrumb) ?? unwrapByPlatform(i.website_name);
+      if (!shown) continue;
+      out.push({ ...base, domain: shown.domain, url: null, goto: i.url ?? null, wrapped: true });
+      continue;
+    }
+    const domain = normalizeDomain(i.domain || i.url || "");
+    if (!domain) continue;
+    out.push({ ...base, domain, url: i.url ?? null, goto: null, wrapped: false });
   }
   return out;
 }
@@ -308,7 +335,9 @@ function wrappedLink(url: string | null): boolean {
  * on. A .com is anyone's and never counts.
  */
 export const FOREIGN_MAX = 3;
-const COUNTRY_TLDS = ["uk", "us", "ca", "au", "ie", "nz", "in", "za", "sg", "ph", "my", "de", "fr", "es", "it", "nl"];
+// 27 Nov 2026: Common's "craft cms agency york" came back as sidora.ch, klarplan.ch and an .com.au agency, and was stored as "not in the top 100".
+// Switzerland and the rest of the usual country codes now count too. Never .co (Colombia's code is used as a plain domain: clutch.co, firmbase.co).
+const COUNTRY_TLDS = ["uk", "us", "ca", "au", "ie", "nz", "in", "za", "sg", "ph", "my", "de", "fr", "es", "it", "nl", "ch", "at", "be", "se", "no", "dk", "pl", "pt", "br", "mx", "ae", "hk", "jp", "kr", "cn", "ru", "tr", "gr", "cz", "ro", "hu", "fi", "ng", "ke", "pk", "lk", "id", "th", "vn", "tw"];
 const OWN_TLDS: Record<string, readonly string[]> = { UK: ["uk"], US: ["us"], JM: ["jm"] };
 export function foreignCount(organic: readonly OrganicHit[], market: string): number {
   const own = OWN_TLDS[market] ?? [];
