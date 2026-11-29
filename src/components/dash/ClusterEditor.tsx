@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyPrompt } from "./PromptBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { PlanShape } from "@/lib/dash/allowance";
@@ -326,7 +327,7 @@ function PromptRow({ p, g, ctx }: { p: PromptView; g: GroupView; ctx: Ctx }) {
     >
       {canWrite && ctx.groupsReady ? <span className="grip"><Icon name="grip" size={12} /></span> : null}
       <div className="t">
-        {canWrite ? <button className="txt" onClick={() => setEditing(true)} title="Edit">{p.text}</button> : <span>{p.text}</span>}
+        {canWrite ? <button className="txt" onClick={() => setEditing(true)} title="Edit">{p.text}</button> : <span>{p.text}</span>}<CopyPrompt text={p.text} />
         <div className="meta">
           {p.tier > 1 ? <span className="pill" style={{ padding: "0 7px", marginRight: 6 }} title="A broader prompt, reported in Growth prompts and kept out of your headline figures while it builds">Growth</span> : null}
           {p.measured ? <Cells engines={ctx.engines} cells={p.cells} /> : <span className="pill accent" style={{ padding: "0 7px" }}>{p.addedOn > ctx.ws.today ? "First reading tomorrow" : "Not read yet"}</span>}

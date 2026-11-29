@@ -1,3 +1,4 @@
+import { CopyPrompt } from "@/components/dash/PromptBox";
 import type { Metadata } from "next";
 
 import EngineLogo from "@/components/EngineLogo";
@@ -57,7 +58,7 @@ export default async function Ai({ params }: { params: Promise<{ client: string 
               <tbody>
                 {growth.map((p) => (
                   <tr key={p.id}>
-                    <td><a href={`${base}/${slug}/ai/${p.id}`} style={{ color: "inherit" }}>{p.text}</a></td>
+                    <td><a href={`${base}/${slug}/ai/${p.id}`} style={{ color: "inherit" }}>{p.text}</a><CopyPrompt text={p.text} /></td>
                     <td>{p.measured ? <Cells engines={ws.engines} cells={p.cells} /> : <span className="faint">{p.addedOn > ws.today ? "First reading tomorrow" : "Not read yet"}</span>}</td>
                     <td className="r">{p.measured ? <Rate r={p.rate} /> : null}</td>
                   </tr>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyPrompt } from "./PromptBox";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 
@@ -66,7 +67,7 @@ export default function PromptManager({ slug, base, initial, plan, demo = false 
                         onSave={(v) => { setEditing(null); if (v.trim() !== p.text) run({ op: "prompt.edit", id: p.id, text: v, tempId: tempId() }, p.measured ? "Saved as a new prompt. First reading tomorrow." : "Prompt saved."); }}
                       />
                     ) : (
-                      <Link href={detail(p.id)} style={{ fontWeight: 500 }}>{p.text}</Link>
+                      <><Link href={detail(p.id)} style={{ fontWeight: 500 }}>{p.text}</Link><CopyPrompt text={p.text} /></>
                     )}
                     <div className="sub"><Link href={`${base}/${slug}/clusters/${c.id}`}>{c.name}</Link>{g.id ? ` · ${g.name}` : ""}{p.tier > 1 ? " · Growth prompt" : ""}{placeText(p, brandOf(ws))}</div>
                   </td>

@@ -8,7 +8,23 @@ async function copyText(text: string, fallback: HTMLElement | null): Promise<boo
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    if (!fallback) return false;
+    if (!fallback) {
+      // No element to select (a prompt in a list): copy through a temporary field, as old browsers and frames that block the clipboard API allow.
+      const t = document.createElement("textarea");
+      t.value = text;
+      t.setAttribute("readonly", "");
+      t.style.position = "fixed";
+      t.style.opacity = "0";
+      document.body.appendChild(t);
+      t.select();
+      try {
+        return document.execCommand("copy");
+      } catch {
+        return false;
+      } finally {
+        t.remove();
+      }
+    }
     const r = document.createRange();
     r.selectNodeContents(fallback);
     const s = window.getSelection();
@@ -20,6 +36,25 @@ async function copyText(text: string, fallback: HTMLElement | null): Promise<boo
       return false;
     }
   }
+}
+
+/**
+ * A small Copy control for one tracked prompt wherever the dashboard lists them (29 Nov 2026, Danny): AI visibility, the prompts list and
+ * a cluster's prompts. Copies the prompt's own words, exactly as shown; says "Copied ✓" for a moment.
+ */
+export function CopyPrompt({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setState((await copyText(text, null)) ? "copied" : "failed");
+    setTimeout(() => setState("idle"), 2000);
+  };
+  return (
+    <button type="button" className="btn ghost sm copy-prompt" onClick={copy} aria-label={`Copy prompt: ${text}`} title="Copy this prompt" aria-live="polite" style={{ marginLeft: 8, padding: "0 8px", fontSize: 12, flex: "none" }}>
+      {state === "copied" ? "Copied ✓" : state === "failed" ? "Select and copy" : "Copy"}
+    </button>
+  );
 }
 
 /** One ready-to-paste prompt: its title, the text in a grey code-style box, and a prominent Copy button that says "Copied ✓". */
