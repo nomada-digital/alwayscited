@@ -412,7 +412,7 @@ test("every old /app address has a home on the dashboards host (brief 2d)", asyn
 test("the Overview drops the Google account that connected Search Console once the beta is on", () => {
   const src = readFileSync(join(process.cwd(), "src", "components", "dash", "GoogleTraffic.tsx"), "utf8");
   // Behind the dashboards beta (28 Nov 2026): the address prints only while the beta is off, where this is what production served.
-  assert.match(src, /beta \? "" : gsc\?\.google_email/);
+  assert.match(src, /gsc\?\.by_nomada \? ", connected via Nomada" : !beta && gsc\?\.google_email/);
 });
 
 test("model: a keyword whose read failed on the latest run says so, and carries the place, the AI Overview and the pages that list the client (27 Nov 2026)", () => {

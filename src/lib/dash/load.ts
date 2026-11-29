@@ -2,6 +2,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isStaffEmail } from "./staff";
+
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { missingColumn } from "@/lib/tracking/limits";
 
@@ -204,7 +206,11 @@ async function withDirect(db: SupabaseClient, cid: string, rows: RawConnection[]
       continue;
     }
     const by = new Map(((data ?? []) as unknown as Partial<RawConnection>[]).map((d) => [d.provider, d]));
-    return rows.map((r) => ({ ...r, ...(by.get(r.provider) ?? {}) }));
+    // A staff address never leaves the server in a customer's page (29 Nov 2026, Danny: "Connected as luke@..." showed to customers).
+    return rows.map((r) => {
+      const merged = { ...r, ...(by.get(r.provider) ?? {}) } as RawConnection;
+      return isStaffEmail(merged.google_email) ? { ...merged, google_email: null, by_nomada: true } : merged;
+    });
   }
   return rows;
 }

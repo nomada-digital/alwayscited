@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { BETA_CODE, BETA_COOKIE, betaAsk, betaCookieOn } from "./beta-flag.ts";
+import { BETA_CODE, BETA_COOKIE, BETA_FOR_ALL, betaAsk, betaCookieOn } from "./beta-flag.ts";
 import { accessEmail } from "./connect.ts";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -47,4 +47,15 @@ test("every merged-but-not-live change is behind betaOn: pages, model, labels", 
   assert.match(m, /listed: !opts\.beta \? \[\]/);
   assert.match(src("../../app/dashboards/dash.css"), /\.dash-grid\.beta-ac28 > \.connect-wrap/);
   assert.ok(!/^\.dash-grid > \.dash-card, \.dash-grid > \.dash-card \+ \.dash-card \{ margin-top: 0; \}/m.test(src("../../app/dashboards/dash.css")), "the global grid rule is gone");
+});
+
+test("the switch is on for everyone (29 Nov 2026), and betaOn answers true before it looks at any cookie", () => {
+  assert.equal(BETA_FOR_ALL, true);
+  assert.match(src("./beta.ts"), /if \(BETA_FOR_ALL\) return true;\n  try \{/);
+});
+
+test("a staff Google account never reaches a customer's page: it is replaced by 'via Nomada' on the server", () => {
+  assert.match(src("./load.ts"), /isStaffEmail\(merged\.google_email\) \? \{ \.\.\.merged, google_email: null, by_nomada: true \}/);
+  assert.match(src("../../components/dash/GoogleConnect.tsx"), /Connected via Nomada/);
+  assert.match(src("../../components/dash/GoogleTraffic.tsx"), /connected via Nomada/);
 });

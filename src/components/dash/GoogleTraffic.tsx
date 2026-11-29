@@ -52,7 +52,7 @@ export default function GoogleTraffic({ s, gsc, href, canConnect, beta = false }
           ) : <div />}
         </div>
       ) : <p className="muted" style={{ fontSize: 13 }}>Connected. Your first numbers are on their way.</p>}
-      <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>Source: Google Search Console{beta ? "" : gsc?.google_email ? `, connected as ${gsc.google_email}` : ""}{gsc?.last_synced_at ? `, last sync ${gsc.last_synced_at.slice(0, 10)}` : ""}.</p>
+      <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>Source: Google Search Console{gsc?.by_nomada ? ", connected via Nomada" : !beta && gsc?.google_email ? `, connected as ${gsc.google_email}` : ""}{gsc?.last_synced_at ? `, last sync ${gsc.last_synced_at.slice(0, 10)}` : ""}.</p>
     </div>
   );
 }

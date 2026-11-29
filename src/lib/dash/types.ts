@@ -154,6 +154,8 @@ export type RawConnection = {
   /** 17 Nov 2026 (20261117000000): oauth (the customer signed in with Google) or service_account, and who granted it. */
   auth?: "oauth" | "service_account" | null;
   google_email?: string | null;
+  /** The connecting Google account is a Nomada address: the page says "via Nomada" and carries no address (29 Nov 2026). */
+  by_nomada?: boolean;
 };
 export type RawConsoleRow = { provider: "gsc" | "bing"; query: string; page?: string; clicks: number; impressions: number; ctr: number | null; position: number | null; period_end: Day };
 

@@ -6,6 +6,13 @@
  * Plain module, no imports, so proxy.ts and `node --test` can load it. Whether the cookie counts is decided on the server
  * (beta.ts): only a staff session, a demo link or the hub's view-as link sees the beta, never a customer, even with the cookie.
  */
+/**
+ * 29 Nov 2026 (Danny): the switch is on for everyone. The independent QA ran on production without the cookie and failed every item
+ * because the cookie was off, so the reviewer's route (the cookie) stays in the code but no longer decides: set this false to put
+ * the merged-but-not-live changes behind the cookie again.
+ */
+export const BETA_FOR_ALL = true;
+
 export const BETA_PARAM = "beta";
 export const BETA_COOKIE = "ac_beta";
 export const BETA_CODE = "ac28";

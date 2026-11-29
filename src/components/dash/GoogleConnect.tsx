@@ -117,12 +117,12 @@ export default function GoogleConnect({ slug, domain, conn, canWrite, demo, staf
           {/* 27 Nov 2026 (Danny): a customer sees "Connected · Full access", never the Google account that connected it (often ours). The address is staff-only. */}
           {beta ? (
             <>
-              <div><b>Connected</b>{shown.permission ? <> · {CLIENT_ACCESS[shown.permission] ?? "Access confirmed"}</> : null}{staff && shown.email ? <span className="faint"> · as {shown.email}</span> : null}</div>
+              <div><b>{conn?.by_nomada ? "Connected via Nomada" : "Connected"}</b>{shown.permission ? <> · {CLIENT_ACCESS[shown.permission] ?? "Access confirmed"}</> : null}{staff && shown.email ? <span className="faint"> · as {shown.email}</span> : null}</div>
               <div style={{ wordBreak: "break-all" }}>{shown.property}</div>
             </>
           ) : (
             <>
-              <div>Connected as <b>{shown.email ?? "your Google account"}</b></div>
+              <div>{conn?.by_nomada ? <b>Connected via Nomada</b> : <>Connected as <b>{shown.email ?? "your Google account"}</b></>}</div>
               <div style={{ wordBreak: "break-all" }}>{shown.property}{shown.permission ? <span className="faint"> · {PERMISSION[shown.permission] ?? shown.permission}</span> : null}</div>
             </>
           )}
