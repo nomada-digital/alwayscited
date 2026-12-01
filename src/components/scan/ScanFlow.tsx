@@ -346,6 +346,8 @@ export default function ScanFlow(p: {
    * zero and is not the same thing.
    */
   initialOppCount?: number | null;
+  /** The edited rescan allowance for this domain; null when the report is not a free one. */
+  rescan?: { allowed: boolean; nextAt: string | null } | null;
   /** R151: the walkthrough ask's outcome, after it posted without script. */
   walkthrough?: WalkthroughOutcome | null;
   /** R151: the report-email offer's outcome, after it posted without script. */
@@ -1105,7 +1107,7 @@ export default function ScanFlow(p: {
           />
         ) : null}
 
-        {phase === "result" && result && !partial ? <RerunPanel token={p.token} domain={p.domain} /> : null}
+        {phase === "result" && result && !partial ? <RerunPanel token={p.token} domain={p.domain} rescan={p.rescan ?? null} /> : null}
 
         {phase === "result" && !result && error ? (
           <p role="alert" style={{ fontSize: "13px", color: T.badFg }}>

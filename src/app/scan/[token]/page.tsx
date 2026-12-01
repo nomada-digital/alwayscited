@@ -13,6 +13,7 @@ import { readMailOutcome } from "@/lib/scan/mail-outcome";
 import type { MarketReason } from "@/lib/scan/market-pick";
 import { publicTeaser } from "@/lib/scan/opportunities";
 import { isFreePassDead, isGatedPassDead } from "@/lib/scan/stall";
+import { readRescanState } from "@/lib/scan/rescan";
 import { readWalkthroughOutcome } from "@/lib/scan/walkthrough-outcome";
 import { buildUnlockPayload, opportunityShape, type UnlockPayload } from "@/lib/scan/unlock";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -49,7 +50,7 @@ export default async function ScanTokenPage({
   const { data: scan, error: scanErr } = await db
     .from("scans")
     .select(
-      "id, brand_name, domain, positioning, topic, topic_variants, market, ref, status, engines, gated_engines, gated_status, unlocked_at, started_at, queued_at, report_email",
+      "id, brand_name, domain, positioning, topic, topic_variants, market, ref, status, engines, gated_engines, gated_status, unlocked_at, started_at, queued_at, report_email, is_tracking_run, campaign_id",
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -217,6 +218,13 @@ export default async function ScanTokenPage({
    */
   const status = isFreePassDead(scan) ? "failed" : (scan.status as string);
 
+  // The edited rescan allowance (hub suggestion 101), only for a free report.
+  let rescan: { allowed: boolean; nextAt: string | null } | null = null;
+  if (complete && !scan.is_tracking_run && !scan.campaign_id) {
+    const r = await readRescanState(scan.domain as string);
+    rescan = { allowed: r.allowed, nextAt: r.nextAt };
+  }
+
   return (
     <ScanFlow
       token={token}
@@ -243,6 +251,7 @@ export default async function ScanTokenPage({
       gatedEngines={gated}
       initialGatedStatus={gatedStatus}
       initialOppCount={oppCount}
+      rescan={rescan}
     />
   );
 }
