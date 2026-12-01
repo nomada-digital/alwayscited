@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { mailFrom } from "@/config/mail-from";
 import { headerSafe } from "@/lib/email-header";
+import { logSend } from "@/lib/email/send-log";
 
 /**
  * The dashboard login link (T3, 29 Sep 2026). Plain text: one sentence and
@@ -12,7 +13,7 @@ import { headerSafe } from "@/lib/email-header";
  * Returns false rather than throwing; the login page says the same sentence
  * either way, so a failed send is logged, not shown.
  */
-export async function sendLoginLink(input: { memberEmail: string; link: string; product?: string }): Promise<boolean> {
+export async function sendLoginLink(input: { memberEmail: string; link: string; product?: string; slugs?: string[] }): Promise<boolean> {
   const product = input.product ?? "alwayscited";
   const key = process.env.RESEND_API_KEY;
   if (!key) {
@@ -37,6 +38,7 @@ export async function sendLoginLink(input: { memberEmail: string; link: string; 
       console.error("[app] login link rejected", error);
       return false;
     }
+    await logSend({ kind: "login", to: input.memberEmail, subject: `Your ${product} login link`, slugs: input.slugs ?? [] });
     return true;
   } catch (err) {
     console.error("[app] login link failed", err);

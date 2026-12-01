@@ -91,7 +91,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ client: string
     // The mail says when they will see every client; an invite to one client names that client only.
     const everyClient = plan.scope === "account" && clientIds.length > 1 ? clientIds.length : null;
     const mail = await inviteMessage(db, { inviter: email, role: f.role!, tier: client.tier, domain: client.domain, agency, everyClient });
-    if (!(await sendInvite({ to: f.email, replyTo: email, ...mail }))) console.warn("[app] invite saved but the mail was not sent");
+    if (!(await sendInvite({ to: f.email, replyTo: email, clientId: client.id, ...mail }))) console.warn("[app] invite saved but the mail was not sent");
     return back("invited");
   }
 

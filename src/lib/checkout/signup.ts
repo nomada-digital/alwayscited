@@ -246,8 +246,8 @@ async function clientFromOrder(db: SupabaseClient, o: CompletedOrder, trialEndsA
   const sent =
     !tErr &&
     (welcomeOn
-      ? await sendLifecycle({ memberEmail: o.email, mail: welcome({ tier: tier as TierKey, clusters, clusterLimit, domain, link, trial, market, startedOn }) })
-      : await sendLoginLink({ memberEmail: o.email, link }));
+      ? await sendLifecycle({ memberEmail: o.email, slug: made.slug, mail: welcome({ tier: tier as TierKey, clusters, clusterLimit, domain, link, trial, market, startedOn }) })
+      : await sendLoginLink({ memberEmail: o.email, link, slugs: [made.slug] }));
 
   return {
     ok: true,
@@ -472,7 +472,7 @@ async function endClient(db: SupabaseClient, clientId: string, sub: Record<strin
     const trial = planEndedInTrial({ trialEndsAt: (row.trial_ends_at as string | null) ?? null, sub, now: Date.now() });
     const mail = planEnded({ tier: (TIERS.includes(row.tier as string) ? row.tier : "tracked") as TierKey, domain: row.domain as string, billing: billingUrl(row.slug as string), trial });
     for (const m of owners) {
-      if (!(await sendLifecycle({ memberEmail: m.email as string, mail }))) console.warn(`[stripe] plan_ended not sent for ${clientId}`);
+      if (!(await sendLifecycle({ memberEmail: m.email as string, mail, slug: row.slug as string }))) console.warn(`[stripe] plan_ended not sent for ${clientId}`);
     }
   }
   return true;

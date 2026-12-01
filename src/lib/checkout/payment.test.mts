@@ -259,7 +259,7 @@ test("census: the only mail a payment handler can reach is endClient's plan_ende
   assert.deepEqual(Object.fromEntries(sends), { endClient: ["sendLifecycle"] }, "a payment handler reaches a send other than endClient's plan_ended");
   // That send is plan_ended, after its flag (off until Danny approves it, R159), to the ended client's live owners.
   const end = fns.get("endClient")!;
-  assert.match(end, /if \(row && \(await lifecycleOn\(db, "plan_ended"\)\)\) \{[\s\S]*const mail = planEnded\([\s\S]*sendLifecycle\(\{ memberEmail: m\.email as string, mail \}\)/);
+  assert.match(end, /if \(row && \(await lifecycleOn\(db, "plan_ended"\)\)\) \{[\s\S]*const mail = planEnded\([\s\S]*sendLifecycle\(\{ memberEmail: m\.email as string, mail(, slug: row\.slug as string)? \}\)/); // 1 Dec 2026: the call also names the customer for the send log (send-log.ts); still the one send, still behind the flag
   // Only a call that ended the client sends: a second end (.updated canceled, then .deleted) finds no row.
   assert.ok(end.includes('.neq("status", "ended")'), "endClient ends a client already ended, so plan_ended could go twice");
   // A cancellation's end is endClient or nothing, wherever recordPayment is called.

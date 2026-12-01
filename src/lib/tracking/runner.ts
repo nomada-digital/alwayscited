@@ -738,7 +738,7 @@ async function mailFirstReading(
     const tier = ((c.tier as string) in TIER_PLAIN ? c.tier : "tracked") as TierKey;
     const mail = firstReading({ tier, domain, named: f.named.num, answers: f.named.den, page1: f.page1.num, keywords: f.page1.den, link: dashLink("/") });
     for (const m of owners ?? []) {
-      if (!(await sendLifecycle({ memberEmail: m.email as string, mail }))) console.warn(`[track] ${runId} first_reading not sent`);
+      if (!(await sendLifecycle({ memberEmail: m.email as string, mail, clientId }))) console.warn(`[track] ${runId} first_reading not sent`);
     }
   } catch (err) {
     console.warn(`[track] ${runId} first_reading skipped: ${message(err)}`);

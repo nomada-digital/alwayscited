@@ -272,9 +272,9 @@ test("every flag ships off, and each send site asks its flag before sending", as
   const signup = read("../checkout/signup.ts");
   assert.equal(signup.match(/sendLifecycle\(/g)?.length, 2, "welcome and plan_ended are the two send sites");
   // 8 Oct 2026 (audit activation-1): a trial order's welcome asks trial_started's flag, never welcome's.
-  assert.match(signup, /lifecycleOn\(db, trial \? "trial_started" : "welcome"\)[\s\S]{0,300}sendLifecycle\(\{ memberEmail: o\.email, mail: welcome\(/);
-  assert.match(signup, /lifecycleOn\(db, "plan_ended"\)[\s\S]{0,800}sendLifecycle\(\{ memberEmail: m\.email as string, mail \}\)/);
-  assert.match(signup, /: await sendLoginLink\(\{ memberEmail: o\.email, link \}\)/, "the login link stays the default while welcome is off");
+  assert.match(signup, /lifecycleOn\(db, trial \? "trial_started" : "welcome"\)[\s\S]{0,300}sendLifecycle\(\{ memberEmail: o\.email, (slug: made\.slug, )?mail: welcome\(/); // 1 Dec 2026: slug is the send log's customer
+  assert.match(signup, /lifecycleOn\(db, "plan_ended"\)[\s\S]{0,800}sendLifecycle\(\{ memberEmail: m\.email as string, mail(, slug: row\.slug as string)? \}\)/);
+  assert.match(signup, /: await sendLoginLink\(\{ memberEmail: o\.email, link(, slugs: \[made\.slug\])? \}\)/, "the login link stays the default while welcome is off");
   // The invite: branded only outside agency mode and with its flag on, else the plain inviteMail as before.
   // 9 Oct 2026 (AG-1): both take everyClient, the count an invite to every client names.
   // 10 Nov 2026: composed once in invite-send.ts for the member route and the agency door (agency/team.ts), and both

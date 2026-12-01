@@ -95,7 +95,7 @@ export async function mailSetupConfirmed(clientId: string, member: string): Prom
     // page's words for the same moment - not London's.
     const now = Date.now();
     const mail = setupConfirmed({ tier, clusters: (clusters ?? []).map((k) => k.name as string), link: dashLink("/"), market: (c.market as string | null) ?? "US", today: trackingDay(new Date(now)), startedOn: (c.started_on as string | null) ?? null, livePrompts: livePrompts ?? 0, now });
-    if (!(await sendLifecycle({ memberEmail: member, mail }))) console.warn("[app] setup_confirmed not sent");
+    if (!(await sendLifecycle({ memberEmail: member, mail, clientId }))) console.warn("[app] setup_confirmed not sent");
   } catch (err) {
     console.warn(`[app] setup_confirmed skipped: ${err instanceof Error ? err.message : String(err)}`);
   }

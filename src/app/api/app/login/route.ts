@@ -116,10 +116,11 @@ export async function POST(req: Request) {
     // A preview's link opens that preview (27 Nov 2026), where the tree is at /dashboards, so QA can sign in there.
     const link = `${previewOrigin() ?? dashLinkOrigin(req.headers.get("host"))}${dashHere("/auth")}?token=${token}` + (next ? `&next=${encodeURIComponent(next)}` : "");
     // Named for the member's plan, not always "alwaystracked" (27 Nov 2026): one plan across their clients names it, a mix says alwayscited.
-    const tiers = new Set((await clientsFor(email).catch(() => [])).map((c) => c.tier));
+    const mine = await clientsFor(email).catch(() => []);
+    const tiers = new Set(mine.map((c) => c.tier));
     const only = tiers.size === 1 ? [...tiers][0] : null;
     const product = only && ["tracked", "mentioned", "cited", "everywhere"].includes(only) ? `always${only}` : "alwayscited";
-    await sendLoginLink({ memberEmail: member[0]!.email as string, link, product });
+    await sendLoginLink({ memberEmail: member[0]!.email as string, link, product, slugs: mine.map((c) => c.slug) });
   }
   return answer({ ok: true, message: LOGIN_SENT });
 }

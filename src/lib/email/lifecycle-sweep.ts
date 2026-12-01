@@ -40,7 +40,7 @@ import { zoneDay } from "../tracking/check-time.ts";
 
 /** What the sweep sends with: the sender, the origin its links are built on, and the alwaystracked price trialCharge words. */
 export type SweepIo = {
-  send: (input: { memberEmail: string; mail: Rendered }) => Promise<boolean>;
+  send: (input: { memberEmail: string; mail: Rendered; slug?: string; kind?: "this_week" | "other" }) => Promise<boolean>;
   origin: string;
   price: { us: number; uk: number };
   /**
@@ -171,7 +171,7 @@ async function deliver(db: SupabaseClient, io: SweepIo, c: Client, event: string
     throw new Error(`could not record ${event}: ${cErr.message}`);
   }
   let mailed = 0;
-  for (const m of owners) if (await io.send({ memberEmail: m.email as string, mail })) mailed++;
+  for (const m of owners) if (await io.send({ memberEmail: m.email as string, mail, slug: c.slug })) mailed++;
   if (mailed) return "sent";
   // Nobody was mailed: the row leaves the sent set (and the unique index), so tomorrow tries again.
   const { error: uErr } = await db.from("dashboard_events").update({ event: unsentEvent(event) }).eq("id", claim.id as number);
@@ -193,7 +193,7 @@ async function deliverWeek(db: SupabaseClient, io: SweepIo, c: Client, event: st
     throw new Error(`could not record ${event}: ${cErr.message}`);
   }
   let mailed = 0;
-  for (const email of to) if (await io.send({ memberEmail: email, mail })) mailed++;
+  for (const email of to) if (await io.send({ memberEmail: email, mail, slug: c.slug, kind: "this_week" })) mailed++;
   if (mailed) return "sent";
   const { error: uErr } = await db.from("dashboard_events").update({ event: unsentEvent(event) }).eq("id", claim.id as number);
   if (uErr) console.warn(`[mail] ${event} for ${c.id} not sent, and its claim not released: ${uErr.message}`);

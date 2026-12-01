@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { mailFrom } from "@/config/mail-from";
 import { headerSafe } from "@/lib/email-header";
 import type { Rendered } from "@/lib/email/lifecycle";
+import { logSend, type SendKind } from "@/lib/email/send-log";
 import { visibilityCc } from "@/lib/email/visibility-cc";
 
 /**
@@ -40,7 +41,7 @@ import { visibilityCc } from "@/lib/email/visibility-cc";
  */
 export { lifecycleOn } from "./lifecycle-flag.ts";
 
-export async function sendLifecycle(input: { memberEmail: string; mail: Rendered; transactional?: boolean }): Promise<boolean> {
+export async function sendLifecycle(input: { memberEmail: string; mail: Rendered; transactional?: boolean; slug?: string; clientId?: string; kind?: SendKind }): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.error("[mail] RESEND_API_KEY is not set, lifecycle email not sent");
@@ -60,6 +61,7 @@ export async function sendLifecycle(input: { memberEmail: string; mail: Rendered
       console.error("[mail] lifecycle email rejected", error);
       return false;
     }
+    await logSend({ kind: input.kind ?? "other", to: input.memberEmail, subject: input.mail.subject, slugs: input.slug ? [input.slug] : [], clientIds: input.clientId ? [input.clientId] : [] });
     return true;
   } catch (err) {
     console.error("[mail] lifecycle email failed", err);

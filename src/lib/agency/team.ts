@@ -67,7 +67,7 @@ export async function teamChange(db: SupabaseClient, client: Client, by: string,
     if (!r.ok) return r;
     const everyClient = plan.scope === "account" && t.clientIds.length > 1 ? t.clientIds.length : null;
     const mail = await inviteMessage(db, { inviter: by, role: plan.role, tier: client.tier, domain: client.domain, agency: upsellMode(account.upsell_mode) === "agency", everyClient });
-    const sent = await sendInvite({ to: email, replyTo: by, ...mail });
+    const sent = await sendInvite({ to: email, replyTo: by, clientId: client.id, ...mail });
     await audit(db, client.id, by, "team_invite", email, null, { role: plan.role, scope: plan.scope, name: fullName(plan.first, plan.last), mailed: sent });
     return { ok: true, message: sent ? `Invited ${email} as ${plan.role}. They get an email with a sign-in link.` : `${email} is on the team as ${plan.role}, but the invite email did not send. They can still sign in at the dashboard's sign-in page.` };
   }
