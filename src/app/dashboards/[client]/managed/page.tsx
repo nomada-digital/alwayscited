@@ -103,6 +103,7 @@ export default async function Managed({ params, searchParams }: { params: Promis
 function ManagedCluster({ ws, c, n, href }: { ws: Workspace; c: ClusterView; n: number; href: string }) {
   const monthStart = `${ws.today.slice(0, 7)}-01`;
   const list = deliverables(ws.client.tier, ws.client.excluded_deliverables);
+  const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const moved = c.startPos !== null && c.headPos !== null ? c.startPos - c.headPos : null;
   return (
     <section className="dash-card" aria-label={`Cluster ${n}: ${c.name}`}>
@@ -142,7 +143,7 @@ function ManagedCluster({ ws, c, n, href }: { ws: Workspace; c: ClusterView; n: 
       </div>
       <h3 className="dash-micro" style={{ margin: "18px 0 8px" }}>Since we started</h3>
       <div className="cl-stats" style={{ marginTop: 0 }}>
-        <div><span className="l">Google, cluster keyword</span><span className="v" style={{ display: "flex", gap: 6, alignItems: "center" }}>{c.startPos !== null ? <><span className="muted" style={{ fontSize: 13 }}>{c.startPos} →</span></> : null}<Pos pos={c.headPos} />{moved ? <Change n={moved} /> : null}</span></div>
+        <div><span className="l">Google, cluster keyword</span><span className="v" style={{ display: "flex", gap: 6, alignItems: "center" }}>{c.startPos !== null || c.startPosOn ? <><span className="muted" style={{ fontSize: 13 }}>{c.startPos !== null ? c.startPos : "Outside the top 100"}{c.startPosOn ? ` on ${shortDay(c.startPosOn)}` : ""} →</span></> : null}<Pos pos={c.headPos} />{moved ? <Change n={moved} /> : null}</span></div>
         <div><span className="l">AI names you</span><span className="v" style={{ fontSize: 16 }}>{pct(c.startRate)} → {pct(c.rate)}</span></div>
         <div><span className="l">Placements live</span><span className="v">{c.placements.filter((p) => p.status === "live").length}</span></div>
         <div><span className="l">AI answers citing them, 7 days</span><span className="v">{c.placementCitations}</span></div>

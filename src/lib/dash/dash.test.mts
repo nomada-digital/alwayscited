@@ -219,6 +219,20 @@ test("model: rates, positions, footprint by group terms, brands and sources", ()
   assert.equal(matchesTerms("Blue  Widgets", ["blue widgets"]), true);
 });
 
+test("model: a recorded since-we-started position (keyword_baselines) replaces the first tracked reading", () => {
+  const first = buildWorkspace(raw(), { plan: PLAN }).clusters[0]!;
+  assert.equal(first.startPos, 12, "no baseline: the first tracked reading");
+  assert.equal(first.startPosOn, null);
+  const c = buildWorkspace(raw({ baselines: [{ keyword: "Widgets", position: 7, on_date: "2026-10-01" }] }), { plan: PLAN }).clusters[0]!;
+  assert.equal(c.startPos, 7, "7 on 1 Oct, not the first automated 12");
+  assert.equal(c.startPosOn, "2026-10-01");
+  assert.equal(c.headPos, 8, "the current position is still the tracked one");
+  const out = buildWorkspace(raw({ baselines: [{ keyword: "widgets", position: null, on_date: "2026-10-01" }] }), { plan: PLAN }).clusters[0]!;
+  assert.equal(out.startPos, null, "outside the top 100 on that day");
+  assert.equal(out.startPosOn, "2026-10-01");
+  assert.equal(buildWorkspace(raw({ baselines: [{ keyword: "something else", position: 3, on_date: "2026-10-01" }] }), { plan: PLAN }).clusters[0]!.startPos, 12, "another keyword's baseline is not used");
+});
+
 test("model: sample console figures only when asked, never beside real rows, and stable", () => {
   assert.equal(buildWorkspace(raw(), { plan: PLAN }).clusters[0]!.own.keywords[0]!.console.gsc, null);
   const s = buildWorkspace(raw(), { plan: PLAN, sample: true }).clusters[0]!.own.keywords[0]!.console.gsc;

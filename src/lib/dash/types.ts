@@ -181,6 +181,8 @@ export type Raw = {
   groupsReady: boolean;
   /** Live key pages (DIY P8), for each cluster's target page (target.ts). Absent on a snapshot taken before 18 Oct 2026. */
   keyPages?: KeyPageRow[];
+  /** Recorded since-we-started positions (keyword_baselines, mirrored from the hub): one replaces the keyword's first tracked reading. */
+  baselines?: RawBaseline[];
   /** Active map pack grids (lib/local, 22 Oct 2026). Absent on a snapshot or demo, which then has no Map pack page. */
   localGrids?: number;
   /** The pending swap and open add-to-plan requests (plan-change.ts, 7 Nov 2026). Absent on a snapshot or demo. */
@@ -311,10 +313,14 @@ export type ClusterView = {
   managed: boolean;
   /** The cluster keyword's first position held, and the cluster's first naming rate, for "since we started". */
   startPos: number | null;
+  /** The day startPos is for when a recorded baseline gave it (keyword_baselines), else null: the dashboard then says "7 on 1 Nov". */
+  startPosOn: Day | null;
   startRate: number | null;
   /** Answers in the last 7 readings citing a page one of this cluster's live placements is on. */
   placementCitations: number;
 };
+
+export type RawBaseline = { keyword: string; position: number | null; on_date: Day };
 
 export type Workspace = {
   client: RawClient;

@@ -9,7 +9,7 @@ import { missingColumn } from "@/lib/tracking/limits";
 
 import { packageExcludes } from "./plan-change";
 import type { KeyPageRow } from "./target";
-import type { Day, FootRow, Raw, RawAnswer, RawClient, RawConnection, RawConsoleRow, RawGroup, RawKeyword, RawOpportunity, RawInProgress, RawPlacement, RawPrompt, RawRun, RawSerp, TierKey } from "./types";
+import type { Day, FootRow, Raw, RawAnswer, RawClient, RawConnection, RawConsoleRow, RawGroup, RawKeyword, RawOpportunity, RawInProgress, RawPlacement, RawPrompt, RawRun, RawSerp, RawBaseline, TierKey } from "./types";
 
 /**
  * One client's rows for the dashboards host, read in parallel with the
@@ -86,6 +86,7 @@ export async function loadRaw(client: ClientRow, role: string, today: Day, db: S
     { data: readRows, error: readsErr },
     { data: pkgRow, error: pkgErr },
     { data: progRows, error: progErr },
+    { data: baseRows, error: baseErr },
   ] = await Promise.all([
     db.from("tracked_clusters").select("id, name, keyword_id, tier, started_on, stopped_on").eq("client_domain_id", cid),
     db.from("tracked_keywords").select(kwCols).eq("client_domain_id", cid),
@@ -106,6 +107,8 @@ export async function loadRaw(client: ClientRow, role: string, today: Day, db: S
     db.from("client_domains").select("excluded_deliverables, ranking_kpi").eq("id", cid).maybeSingle(),
     // 14 Nov 2026 (20261114000000): placements written and waiting to publish - title, keyword, expected month, and the site once booked.
     db.from("placements_in_progress").select("id, cluster_id, title, keyword, expected_month, stage, booked, site").eq("client_domain_id", cid).in("stage", ["written", "awaiting"]).order("expected_month", { ascending: true }),
+    // 3 Dec 2026: the since-we-started positions Danny records in the hub, mirrored here. Read apart: a database before the migration has none.
+    db.from("keyword_baselines").select("keyword, position, on_date").eq("client_domain_id", cid),
   ]);
   if (pkgErr && !absent(pkgErr)) console.warn(`[dash] package read failed: ${pkgErr.message}`);
   const core = clustersErr ?? keywordsErr ?? promptsErr ?? runsErr;
@@ -187,6 +190,7 @@ export async function loadRaw(client: ClientRow, role: string, today: Day, db: S
     connections: await withDirect(db, cid, (connErr ? [] : (connRows ?? [])) as RawConnection[]),
     consoleRows: (consoleErr ? [] : (consoleData ?? [])) as RawConsoleRow[],
     groupsReady,
+    baselines: (baseErr ? [] : (baseRows ?? [])) as RawBaseline[],
     keyPages: (keyPageErr ? [] : (keyPageRows ?? [])) as KeyPageRow[],
     localGrids: gridErr ? 0 : (gridCount ?? 0),
   };

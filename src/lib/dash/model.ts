@@ -346,6 +346,8 @@ export function buildWorkspace(raw: Raw, opts: BuildOpts): Workspace {
     // the cluster's rate is over its core prompts; its growth prompts are listed with it and reported apart
     const ids = new Set(ps.filter((p) => !isGrowthTier(p.prompt_tier)).map((p) => p.id));
     const headHist = head ? (serpBy.get(head.id) ?? []) : [];
+    const norm = (k: string) => k.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+    const startBase = head ? ((raw.baselines ?? []).find((b) => norm(b.keyword) === norm(head.keyword)) ?? null) : null;
     const firstRate = dates.map((d) => rateOf(answersOn(ids, d))).find((r) => r !== null) ?? null;
     const placed = raw.placements.filter((p) => p.cluster_id === c.id && p.status === "live").map((p) => pathKey(p.url)).filter((k): k is string => !!k);
     const placementCitations = placed.length
@@ -376,7 +378,9 @@ export function buildWorkspace(raw: Raw, opts: BuildOpts): Workspace {
       placements: raw.placements.filter((p) => p.cluster_id === c.id),
       inProgress: (raw.inProgress ?? []).filter((p) => p.cluster_id === c.id),
       managed: raw.client.tier !== "tracked" && (MANAGED_TIERS as readonly string[]).includes(c.tier),
-      startPos: headHist.find(([, p]) => p !== null)?.[1] ?? null,
+      // a recorded baseline (keyword_baselines) replaces the first tracked reading; a null position there is "outside the top 100"
+      startPos: startBase ? startBase.position : (headHist.find(([, p]) => p !== null)?.[1] ?? null),
+      startPosOn: startBase ? startBase.on_date : null,
       startRate: firstRate,
       placementCitations,
     };
