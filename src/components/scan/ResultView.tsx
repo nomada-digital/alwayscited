@@ -1163,21 +1163,22 @@ export default function ResultView(p: {
               without the reader scrolling to the cluster card. */}
           <div
             data-figure="scan-keyword"
-            style={{ marginTop: "12px", display: "inline-flex", flexWrap: "wrap", gap: "4px 18px", maxWidth: "100%", boxSizing: "border-box", background: T.surface, border: "1px solid " + T.line, borderRadius: "12px", padding: "9px 14px", fontSize: "14px", lineHeight: 1.4, color: T.ink }}
+            className="res-bar"
+            style={{ background: T.surface, border: "1px solid " + T.line, color: T.ink }}
           >
             {cluster ? (
-              <span>
-                <span style={{ color: T.soft }}>Keyword </span>
-                <strong style={{ fontWeight: 600 }}>{cluster === "chosen" ? r.cluster_keyword?.keyword : "Not picked for this scan"}</strong>
+              <span className="res-bar-pair">
+                <span className="res-bar-label" style={{ color: T.soft }}>Keyword</span>
+                <strong className="res-bar-value">{cluster === "chosen" ? r.cluster_keyword?.keyword : "Not picked for this scan"}</strong>
                 {/* 3 Nov 2026: a thin market's keyword read where its buyers search (KEYWORD_FALLBACK). */}
                 {cluster === "chosen" && r.cluster_keyword?.market && r.cluster_keyword.market !== r.market ? (
-                  <span style={{ color: T.soft }}>{" · searched in " + marketLabel(r.cluster_keyword.market)}</span>
+                  <span className="res-bar-label" style={{ color: T.soft }}>{"· searched in " + marketLabel(r.cluster_keyword.market)}</span>
                 ) : null}
               </span>
             ) : null}
-            <span>
-              <span style={{ color: T.soft }}>Market </span>
-              <strong style={{ fontWeight: 600 }}>{marketLabel(r.market)}</strong>
+            <span className="res-bar-pair">
+              <span className="res-bar-label" style={{ color: T.soft }}>Market</span>
+              <strong className="res-bar-value">{marketLabel(r.market)}</strong>
             </span>
             {p.rescan?.allowed ? <RescanButton token={p.token} left={p.rescan.left} /> : null}
           </div>
