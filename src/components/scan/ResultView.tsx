@@ -1163,7 +1163,8 @@ export default function ResultView(p: {
               without the reader scrolling to the cluster card. */}
           <div
             data-figure="scan-keyword"
-            style={{ marginTop: "12px", display: "inline-flex", flexWrap: "wrap", gap: "4px 18px", maxWidth: "100%", boxSizing: "border-box", background: T.surface, border: "1px solid " + T.line, borderRadius: "12px", padding: "9px 14px", fontSize: "14px", lineHeight: 1.4, color: T.ink }}
+            className="res-bar"
+            style={{ background: T.surface, border: "1px solid " + T.line, color: T.ink }}
           >
             {cluster ? (
               <span>
