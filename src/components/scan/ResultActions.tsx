@@ -9,7 +9,19 @@ import { OFFER_COPY } from "@/lib/scan/email-offer";
 import { checkLeadEmail } from "@/lib/scan/lead-email";
 import { linkedInShareUrl, shareLine, xShareUrl } from "@/lib/scan/share-text";
 
-const BTN: React.CSSProperties = { color: T.ink, background: T.surface, border: "1px solid " + T.line };
+const BTN: React.CSSProperties = {
+  padding: "6px 14px",
+  fontSize: "13px",
+  fontWeight: 600,
+  fontFamily: "inherit",
+  color: T.ink,
+  background: T.surface,
+  border: "1px solid " + T.line,
+  borderRadius: "8px",
+  cursor: "pointer",
+  textDecoration: "none",
+  display: "inline-block",
+};
 
 /**
  * "Email me this report" and "Share", under the keyword and market chip on every finished report (Danny, 15 Dec 2026,
@@ -83,12 +95,12 @@ export default function ResultActions(p: { token: string; domain: string; named:
   }
 
   return (
-    <div data-figure="result-actions" className="res-actions">
-      <div className="res-actions-row">
-        <button type="button" className="res-btn" style={BTN} aria-expanded={mailOpen} onClick={() => setMailOpen((o) => !o)}>
+    <div data-figure="result-actions" style={{ marginTop: "12px" }}>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+        <button type="button" style={BTN} aria-expanded={mailOpen} onClick={() => setMailOpen((o) => !o)}>
           Email me this report
         </button>
-        <button type="button" className="res-btn" style={BTN} aria-expanded={shareOpen} onClick={() => setShareOpen((o) => !o)}>
+        <button type="button" style={BTN} aria-expanded={shareOpen} onClick={() => setShareOpen((o) => !o)}>
           Share
         </button>
       </div>
@@ -121,11 +133,11 @@ export default function ResultActions(p: { token: string; domain: string; named:
         )
       ) : null}
       {shareOpen ? (
-        <div className="res-actions-row" style={{ marginTop: "10px" }}>
-          <button type="button" className="res-btn" style={BTN} onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
-          <a className="res-btn" style={BTN} target="_blank" rel="noopener noreferrer" href={linkedInShareUrl(typeof window === "undefined" ? "" : url())}>LinkedIn</a>
-          <a className="res-btn" style={BTN} target="_blank" rel="noopener noreferrer" href={xShareUrl(typeof window === "undefined" ? "" : url(), line)}>X</a>
-          {canNative ? <button type="button" className="res-btn" style={BTN} onClick={nativeShare}>More...</button> : null}
+        <div style={{ marginTop: "10px", display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button type="button" style={BTN} onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+          <a style={BTN} target="_blank" rel="noopener noreferrer" href={linkedInShareUrl(typeof window === "undefined" ? "" : url())}>LinkedIn</a>
+          <a style={BTN} target="_blank" rel="noopener noreferrer" href={xShareUrl(typeof window === "undefined" ? "" : url(), line)}>X</a>
+          {canNative ? <button type="button" style={BTN} onClick={nativeShare}>More...</button> : null}
         </div>
       ) : null}
     </div>

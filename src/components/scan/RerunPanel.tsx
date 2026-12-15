@@ -56,15 +56,14 @@ export function RescanButton(p: { token: string; left: number }) {
   const { busy, error, onRerun } = useRerun(p.token);
   return (
     <>
-      <span data-figure="scan-rescan" className="res-bar-rescan">
-        <span style={{ color: T.soft }}>{rescansLeft(p.left)}</span>
+      <span data-figure="scan-rescan" style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+        <span style={{ color: T.soft, fontSize: "13px" }}>{rescansLeft(p.left)}</span>
         <button
           type="button"
           title="Go back a step to change the keyword and market, then run a new scan"
           onClick={onRerun}
           disabled={busy}
-          className="res-btn"
-          style={{ color: T.accent, background: T.surface, border: "1px solid " + T.accent }}
+          style={{ padding: "3px 12px", fontSize: "13px", fontWeight: 600, fontFamily: "inherit", color: T.accent, background: T.surface, border: "1px solid " + T.accent, borderRadius: "8px", cursor: "pointer" }}
         >
           {busy ? "Starting..." : "Edit & rescan"}
         </button>
