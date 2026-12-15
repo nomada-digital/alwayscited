@@ -20,6 +20,9 @@ test("JM is a scan market, never a site market", () => {
 test("only a partner that offers Jamaica may run a scan in it", () => {
   assert.equal(partnerMayUse("thelab", "JM"), true);
   assert.equal(partnerMayUse("nomada", "JM"), false);
+  assert.equal(partnerMayUse("vitalagency", "JM"), false, "Vital Agency is UK and US only");
+  assert.equal(partnerMayUse("vitalagency", "UK"), true);
+  assert.equal(partnerMayUse("vitalagency", "US"), true);
   assert.equal(partnerMayUse(null, "JM"), false);
   assert.equal(partnerMayUse(null, "US"), true);
   assert.equal(partnerMayUse("thelab", "UK"), true);
