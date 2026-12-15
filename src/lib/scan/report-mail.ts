@@ -101,10 +101,29 @@ function reportCluster(row: SendRow): ReportCluster | null {
  * Safe to call on every completed scan - the overwhelming majority have no
  * address on them and cost one filtered update that matches nothing.
  */
-export async function sendRequestedReport(scanId: string): Promise<void> {
+export type SendOutcome = "sent" | "failed" | "none";
+
+/**
+ * Give the claim back after a send the provider did not accept (15 Dec 2026).
+ *
+ * The claim is stamped before the send, so a rejected or thrown send used to leave `report_email_sent_at` set with no
+ * message behind it: the visitor's retry then read "already on its way" for a message that never left, and the route
+ * had already told them "Sent". Released only while no message id is on the row, so a message that did go is never
+ * unclaimed and cannot be sent twice.
+ */
+async function release(scanId: string): Promise<void> {
+  const { error } = await supabaseAdmin()
+    .from("scans")
+    .update({ report_email_sent_at: null })
+    .eq("id", scanId)
+    .is("report_email_message_id", null);
+  if (error) console.warn(`[scan] could not release the report email claim for ${scanId}: ${error.message}`);
+}
+
+export async function sendRequestedReport(scanId: string): Promise<SendOutcome> {
   try {
     const row = await claim(scanId);
-    if (!row) return;
+    if (!row) return "none";
 
     const db = supabaseAdmin();
     const [{ data: qs, error: qsErr }, { data: rows, error: rowsErr }] = await Promise.all([
@@ -131,7 +150,8 @@ export async function sendRequestedReport(scanId: string): Promise<void> {
         `[scan] could not count ${scanId} for the report it was asked to email, so none was sent: ` +
           (qsErr?.message ?? "") + (qsErr && rowsErr ? "; " : "") + (rowsErr?.message ?? ""),
       );
-      return;
+      await release(scanId);
+      return "failed";
     }
 
     const messageId = await sendReportReadyEmail({
@@ -177,7 +197,8 @@ export async function sendRequestedReport(scanId: string): Promise<void> {
      */
     if (!messageId) {
       console.error(`[scan] the report ${scanId} was asked to email was not accepted by the provider`);
-      return;
+      await release(scanId);
+      return "failed";
     }
 
     const { error: idErr } = await db
@@ -190,10 +211,13 @@ export async function sendRequestedReport(scanId: string): Promise<void> {
           `so a bounce on it cannot be joined back to this scan: ${idErr.message}`,
       );
     }
+    return "sent";
   } catch (err) {
     console.error(
       `[scan] the requested report email for ${scanId} failed: ` +
         (err instanceof Error ? err.message : String(err)),
     );
+    await release(scanId).catch(() => {});
+    return "failed";
   }
 }

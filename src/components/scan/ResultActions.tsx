@@ -67,7 +67,7 @@ export default function ResultActions(p: { token: string; domain: string; named:
         setErr(data.message ?? "We could not send that just now. Please try again.");
         return;
       }
-      setNote(data.message ?? "Sent - it is in your inbox.");
+      setNote((data.message ?? "Sent - it is in your inbox.") + (data.sent ? " If it is not there in a few minutes, check your spam folder." : ""));
       track("free_scan_email", { lead_type: "scan_email" });
     } catch {
       setErr("We could not reach the checker. Please try again.");

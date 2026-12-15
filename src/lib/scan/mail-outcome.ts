@@ -16,6 +16,7 @@ export const MAIL_OUTCOMES = {
   nomail: { ok: false, message: "We can't find a mail server for that address. Check it and try again." },
   unfinished: { ok: false, message: "That check did not finish, so there is no report to send yet." },
   soon: { ok: false, message: "We could not send that just now. Please try again later." },
+  sendfailed: { ok: false, message: "We could not send that report. Nothing was sent, so check the address and press Send again in a minute." },
   failed: { ok: false, message: "We could not send that just now. Please try again." },
 } as const;
 

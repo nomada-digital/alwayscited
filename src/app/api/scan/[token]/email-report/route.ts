@@ -13,6 +13,9 @@ import { domainTakesMail } from "@/lib/scan/lead-email-mx";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** A claim older than this with no message id is a send that failed, not one in flight. */
+const STALE_CLAIM_MS = 2 * 60 * 1000;
+
 /**
  * "Do not have time to wait? We will email it to you." - Danny, item 5, and his
  * own idea.
@@ -148,7 +151,7 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
   const db = supabaseAdmin();
   const { data: scan, error: readErr } = await db
     .from("scans")
-    .select("id, status, report_email_sent_at")
+    .select("id, status, report_email_sent_at, report_email_message_id")
     .eq("public_token", token)
     .maybeSingle();
 
@@ -181,7 +184,21 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
   // Already sent. Saying so is better than silently taking the address again:
   // the message is claimed and no second one will go, and the commonest reason
   // somebody re-submits is that they think the first attempt did nothing.
-  if (scan.report_email_sent_at) {
+  // A stamp with no message id behind it, and not a fresh one, is a claim whose send the provider never accepted (the
+  // claim used to be kept after a failed send, so this scan could never be mailed again). Given back so it can go.
+  let sentAt = scan.report_email_sent_at as string | null;
+  if (sentAt && !scan.report_email_message_id && Date.now() - new Date(sentAt).getTime() > STALE_CLAIM_MS) {
+    const { data: freed, error: freeErr } = await db
+      .from("scans")
+      .update({ report_email_sent_at: null })
+      .eq("id", scan.id)
+      .eq("report_email_sent_at", sentAt)
+      .is("report_email_message_id", null)
+      .select("id");
+    if (freeErr) console.warn(`[scan] could not give back a stale report email claim for ${scan.id}: ${freeErr.message}`);
+    else if (freed?.length) sentAt = null;
+  }
+  if (sentAt) {
     return Response.json({ sent: true, email, message: MAIL_OUTCOMES.already.message });
   }
 
@@ -272,7 +289,12 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
    * worth being honest in.
    */
   if (scan.status === "complete") {
-    await sendRequestedReport(scan.id);
+    const outcome = await sendRequestedReport(scan.id);
+    // The answer follows what the provider did, not what was attempted: "Sent" used to be said whatever happened.
+    if (outcome === "failed") {
+      return Response.json({ error: "send_failed", message: MAIL_OUTCOMES.sendfailed.message }, { status: 502 });
+    }
+    if (outcome === "none") return Response.json({ sent: true, email, message: MAIL_OUTCOMES.already.message });
     return Response.json({ sent: true, email, message: MAIL_OUTCOMES.sent.message });
   }
 

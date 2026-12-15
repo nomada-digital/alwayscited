@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { ROBOTS_AGENTS } from "@/config/robots-agents";
+import { ROBOTS_AGENTS, previewRules } from "@/config/robots-agents";
 
 /**
  * What a crawler may read.
@@ -55,11 +55,14 @@ const AGENTS = ROBOTS_AGENTS;
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: AGENTS.map((userAgent) => ({
-      userAgent,
-      allow: "/",
-      disallow: CLOSED,
-    })),
+    rules: [
+      ...AGENTS.map((userAgent) => ({
+        userAgent,
+        allow: "/",
+        disallow: CLOSED,
+      })),
+      ...previewRules(CLOSED),
+    ],
     sitemap: "https://alwayscited.com/sitemap.xml",
   };
 }

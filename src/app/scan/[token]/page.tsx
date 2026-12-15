@@ -15,6 +15,7 @@ import { publicTeaser } from "@/lib/scan/opportunities";
 import { isFreePassDead, isGatedPassDead } from "@/lib/scan/stall";
 import { readRescanState } from "@/lib/scan/rescan";
 import { readShareFigure } from "@/lib/scan/share";
+import { shareMetadata } from "@/lib/scan/share-meta";
 import { namedHeadline } from "@/lib/scan/share-text";
 import { readWalkthroughOutcome } from "@/lib/scan/walkthrough-outcome";
 import { buildUnlockPayload, opportunityShape, type UnlockPayload } from "@/lib/scan/unlock";
@@ -39,13 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     if (!fig) return base;
     const headline = namedHeadline(fig.named, fig.total);
     const title = headline ? `${fig.domain}: ${headline.charAt(0).toLowerCase()}${headline.slice(1)}` : `AI visibility report for ${fig.domain}`;
-    const card = `/api/scan/${encodeURIComponent(token)}/card`;
-    return {
-      ...base,
-      title,
-      openGraph: { title, type: "website", images: [{ url: card, width: 1200, height: 630 }] },
-      twitter: { card: "summary_large_image", title, images: [card] },
-    };
+    return { ...base, ...shareMetadata(token, title) };
   } catch {
     return base;
   }
