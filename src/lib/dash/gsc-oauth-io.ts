@@ -108,6 +108,12 @@ export async function queryAs(token: string, site: string, body: { start: string
   return j.error ? { error: String(j.error) } : { rows: (j.rows ?? []) as unknown[] };
 }
 
+/** searchAnalytics.query with a body as the caller builds it (type, scope, aggregationType ...), one page of up to rowLimit rows. */
+export async function analyticsAs(token: string, site: string, body: Record<string, unknown>): Promise<{ rows?: unknown[]; error?: string }> {
+  const j = await gsc(token, `https://www.googleapis.com/webmasters/v3/sites/${enc(site)}/searchAnalytics/query`, { method: "POST", body: JSON.stringify(body) });
+  return j.error ? { error: String(j.error) } : { rows: (j.rows ?? []) as unknown[] };
+}
+
 /** URL Inspection (read-only scope is enough). */
 export async function inspectAs(token: string, site: string, url: string): Promise<Record<string, unknown>> {
   const j = await gsc(token, "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { method: "POST", body: JSON.stringify({ inspectionUrl: url, siteUrl: site, languageCode: "en-GB" }) });

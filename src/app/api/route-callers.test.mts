@@ -250,6 +250,13 @@ const NO_CALLER: { route: string; method: string; why: string; earns: () => bool
     earns: () => /hubAuthorised\(req\)/.test(readFileSync(join(ROOT, "src/app/api/hub/agency/route.ts"), "utf8")) && /HUB_OFFER_SECRET/.test(readFileSync(join(ROOT, "src/lib/agency/hub-auth.ts"), "utf8")),
   },
   {
+    route: "/api/hub/gsc",
+    method: "POST",
+    // 15 Dec 2026: the hub's sync-alwayscited-gsc asks for the page-level and AI Overviews / AI Mode pull for customers connected with their own Google sign-in. Server to server.
+    why: "Called by the agency hub's edge function (sync-alwayscited-gsc), never by this app; it answers only to x-hub-secret or the project's service key (hub-auth.ts).",
+    earns: () => /hubAuthorised\(req\)/.test(readFileSync(join(ROOT, "src/app/api/hub/gsc/route.ts"), "utf8")) && /HUB_OFFER_SECRET/.test(readFileSync(join(ROOT, "src/lib/agency/hub-auth.ts"), "utf8")),
+  },
+  {
     route: "/api/dash/handoff",
     method: "GET",
     // 26 Nov 2026: the hub opens a customer's dashboard in the agency view, signed with HMAC (lib/dash/handoff.ts).

@@ -314,8 +314,13 @@ test("the upsert sites are the ones we think they are", () => {
       "ga4_daily:client_domain_id,day,medium,source",
       "ga4_events:client_domain_id,event_name,period_end",
       "ga4_pages:client_domain_id,page,period_end",
+      "gsc_ai_days:client_domain_id,day,surface",
+      "gsc_ai_page_days:client_domain_id,day,page,surface",
       "gsc_daily:client_domain_id,day",
+      // 15 Dec 2026: Search Console at the hub's depth (lib/dash/gsc-hub-io.ts). Page level, and Google's generative AI scope by day and by page,
+      // keyed by the day (and page, surface) so a repeat visit rewrites a day instead of adding to it. Primary keys of migration 20261215000000.
       "gsc_inspections:client_domain_id,url",
+      "gsc_page_days:client_domain_id,day,page",
       "gsc_tokens:client_domain_id",
       // 13 Oct 2026, DIY P6 (spec 10 sections 5.8 and 6.6): the footprint job
       // stores one pull per client per day on keyword_footprints' unique
