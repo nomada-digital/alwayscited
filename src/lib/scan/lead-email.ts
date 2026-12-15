@@ -75,6 +75,8 @@ export function cleanLeadName(raw: unknown): string | null {
  * confirm screen both read, so the screen cannot hide a gate the route enforces or show one it waives. Skipped for a
  * team browser, a scan of our own domain, and a scan from an outside partner's page (handoff.ts EXTERNAL_PARTNERS).
  */
-export function gateApplies(s: { team: boolean; domain: string; ref: string | null | undefined }): boolean {
-  return !s.team && !isInternalDomain(s.domain) && !externalPartner(s.ref);
+export function gateApplies(s: { team: boolean; domain: string; ref: string | null | undefined; rescan?: boolean }): boolean {
+  // An edited rescan starts from a report whose address was already taken (or waived), so it is not asked for again and
+  // carries none: no second lead row with an address, and no second report email (15 Dec 2026).
+  return !s.team && !isInternalDomain(s.domain) && !externalPartner(s.ref) && !s.rescan;
 }

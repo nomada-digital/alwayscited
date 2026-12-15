@@ -2,7 +2,7 @@ import { SCAN_LIMITS } from "@/config/contact";
 import { TOPIC_VARIANT_COUNT } from "@/lib/scan/anthropic";
 import { checkCeilings } from "@/lib/scan/ceilings";
 import { clientIp, hashIp } from "@/lib/scan/ip";
-import { readRescanState } from "@/lib/scan/rescan";
+import { readIpRescanCap, readRescanState } from "@/lib/scan/rescan";
 import { getSettings } from "@/lib/scan/settings";
 import { normaliseTopicVariants } from "@/lib/scan/topic-variants";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -36,8 +36,9 @@ function fail(status: number, code: string, message: string) {
  * new checks of one domain in a rolling day, so the cache cannot simply be
  * stepped round in a loop.
  *
- * Since 1 Dec 2026 (Danny, hub suggestion 101) a domain gets ONE such edited
- * rescan in 30 days, counted on the server from the normalised domain stored on
+ * Since 15 Dec 2026 (Danny) a domain gets THREE such edited rescans in 30 days,
+ * on every page and every partner link (it was one from 1 Dec, hub suggestion
+ * 101); one caller gets RESCAN_PER_IP_PER_DAY a day across domains, counted on the server from the normalised domain stored on
  * the row (lib/scan/rescan.ts). After that the report says when the next one
  * opens. The daily count above stays as the outer bound.
  *
@@ -77,12 +78,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
       {
         error: "rescan_used",
         message: allowance.nextAt
-          ? "This domain has already had its edited rescan. You can rescan it again from " + allowance.nextAt.slice(0, 10) + "."
+          ? "This domain has had its three edited rescans. You can rescan it again from " + allowance.nextAt.slice(0, 10) + "."
           : "We could not check the rescan allowance. Please try again shortly.",
         next_at: allowance.nextAt,
       },
       { status: allowance.failed ? 503 : 429 },
     );
+  }
+
+  const ipCap = await readIpRescanCap(ipHash, since);
+  if (ipCap.capped) {
+    return ipCap.failed
+      ? fail(503, "read_failed", "We could not check the rescan allowance. Please try again shortly.")
+      : fail(429, "rescan_ip_cap", "You have reached today's limit of rescans from this connection. Please try again tomorrow.");
   }
 
   // Counted, and a count that did not answer refuses rather than reading as none.

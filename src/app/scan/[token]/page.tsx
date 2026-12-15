@@ -14,6 +14,8 @@ import type { MarketReason } from "@/lib/scan/market-pick";
 import { publicTeaser } from "@/lib/scan/opportunities";
 import { isFreePassDead, isGatedPassDead } from "@/lib/scan/stall";
 import { readRescanState } from "@/lib/scan/rescan";
+import { readShareFigure } from "@/lib/scan/share";
+import { namedHeadline } from "@/lib/scan/share-text";
 import { readWalkthroughOutcome } from "@/lib/scan/walkthrough-outcome";
 import { buildUnlockPayload, opportunityShape, type UnlockPayload } from "@/lib/scan/unlock";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -28,10 +30,26 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
  *
  * Not indexed. Every one of these is somebody's own result.
  */
-export const metadata: Metadata = {
-  title: "Your AI visibility report",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const base: Metadata = { title: "Your AI visibility report", robots: { index: false, follow: false } };
+  // The share preview (15 Dec 2026): the domain and headline figure only, by token. Still noindex, and a read that fails costs the preview, never the page.
+  try {
+    const fig = await readShareFigure(token);
+    if (!fig) return base;
+    const headline = namedHeadline(fig.named, fig.total);
+    const title = headline ? `${fig.domain}: ${headline.charAt(0).toLowerCase()}${headline.slice(1)}` : `AI visibility report for ${fig.domain}`;
+    const card = `/api/scan/${encodeURIComponent(token)}/card`;
+    return {
+      ...base,
+      title,
+      openGraph: { title, type: "website", images: [{ url: card, width: 1200, height: 630 }] },
+      twitter: { card: "summary_large_image", title, images: [card] },
+    };
+  } catch {
+    return base;
+  }
+}
 
 export default async function ScanTokenPage({
   params,
@@ -50,7 +68,7 @@ export default async function ScanTokenPage({
   const { data: scan, error: scanErr } = await db
     .from("scans")
     .select(
-      "id, brand_name, domain, positioning, topic, topic_variants, market, ref, status, engines, gated_engines, gated_status, unlocked_at, started_at, queued_at, report_email, is_tracking_run, campaign_id",
+      "id, brand_name, domain, positioning, site_facts, topic, topic_variants, market, ref, status, engines, gated_engines, gated_status, unlocked_at, started_at, queued_at, report_email, is_tracking_run, campaign_id",
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -219,10 +237,10 @@ export default async function ScanTokenPage({
   const status = isFreePassDead(scan) ? "failed" : (scan.status as string);
 
   // The edited rescan allowance (hub suggestion 101), only for a free report.
-  let rescan: { allowed: boolean; nextAt: string | null } | null = null;
+  let rescan: { allowed: boolean; nextAt: string | null; left: number } | null = null;
   if (complete && !scan.is_tracking_run && !scan.campaign_id) {
     const r = await readRescanState(scan.domain as string);
-    rescan = { allowed: r.allowed, nextAt: r.nextAt };
+    rescan = { allowed: r.allowed, nextAt: r.nextAt, left: r.left };
   }
 
   return (
@@ -252,6 +270,8 @@ export default async function ScanTokenPage({
       initialGatedStatus={gatedStatus}
       initialOppCount={oppCount}
       rescan={rescan}
+      // A rescan's visitor already gave their address on the report it came from (see lead-email.ts gateApplies).
+      isRescan={Boolean((scan.site_facts as { rescan?: boolean } | null)?.rescan)}
     />
   );
 }

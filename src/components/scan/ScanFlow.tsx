@@ -347,7 +347,9 @@ export default function ScanFlow(p: {
    */
   initialOppCount?: number | null;
   /** The edited rescan allowance for this domain; null when the report is not a free one. */
-  rescan?: { allowed: boolean; nextAt: string | null } | null;
+  rescan?: { allowed: boolean; nextAt: string | null; left: number } | null;
+  /** This scan is itself an edited rescan: no report gate again (lead-email.ts gateApplies). */
+  isRescan?: boolean;
   /** R151: the walkthrough ask's outcome, after it posted without script. */
   walkthrough?: WalkthroughOutcome | null;
   /** R151: the report-email offer's outcome, after it posted without script. */
@@ -967,7 +969,7 @@ export default function ScanFlow(p: {
             variants={p.variants}
             onRun={onRun}
             running={busy}
-            gate={gateApplies({ team: Boolean(p.team), domain: p.domain, ref: p.partner ?? null })}
+            gate={gateApplies({ team: Boolean(p.team), domain: p.domain, ref: p.partner ?? null, rescan: p.isRescan ?? false })}
           />
         ) : null}
 
@@ -1103,6 +1105,8 @@ export default function ScanFlow(p: {
             token={p.token}
             walkthrough={p.walkthrough}
             noPlacements={noPlacements}
+            rescan={p.rescan ?? null}
+            partner={Boolean(p.partner)}
             pending={partial ? { caption: stepCaption(progress), error: restError || null } : null}
           />
         ) : null}

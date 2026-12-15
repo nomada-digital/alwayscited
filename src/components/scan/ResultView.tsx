@@ -1,5 +1,7 @@
 "use client";
 
+import ResultActions from "./ResultActions";
+import { RescanButton } from "./RerunPanel";
 import EngineLogo from "@/components/EngineLogo";
 import TierName from "@/components/TierName";
 import { D, TRACKED_WASH } from "@/components/home/dark";
@@ -185,22 +187,21 @@ function EngineMarks(p: { answers: EngineAnswer[]; size?: number }) {
  * same three treatments EngineMarks uses, and said in words, so it does not rest on colour.
  */
 function MarksLegend() {
-  const mark = (border: string, faded: boolean): React.CSSProperties => ({
-    width: "14px",
-    height: "14px",
-    borderRadius: "4px",
-    border,
-    background: T.surface,
-    opacity: faded ? 0.42 : 1,
+  // A key, not a control (Danny, 15 Dec 2026: the squares read as checkboxes). Drawn as the board's own marks are for a
+  // legend: a filled dot, a hollow dot and a dashed line, said in words so it does not rest on colour.
+  const dot = (fill: string, border: string, dashed = false): React.CSSProperties => ({
+    ...(dashed
+      ? { width: "14px", height: 0, borderTop: "2px dashed " + border }
+      : { width: "9px", height: "9px", borderRadius: "50%", background: fill, border: "1.5px solid " + border }),
     display: "inline-block",
-    verticalAlign: "-2px",
-    marginRight: "6px",
+    verticalAlign: "middle",
+    marginRight: "7px",
   });
   return (
-    <p data-figure="marks-legend" style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", margin: "0 0 12px", fontSize: "12.5px", color: T.soft }}>
-      <span><span aria-hidden="true" style={mark("1.5px solid " + T.accent, false)} />Engine named you</span>
-      <span><span aria-hidden="true" style={mark("1px solid " + T.line, true)} />Answered, did not name you</span>
-      <span><span aria-hidden="true" style={mark("1px dashed " + T.line, true)} />No answer</span>
+    <p data-figure="marks-legend" aria-label="Key to the marks" style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", margin: "0 0 12px", fontSize: "12.5px", color: T.soft, userSelect: "none" }}>
+      <span><span aria-hidden="true" style={dot(T.accent, T.accent)} />Engine named you</span>
+      <span><span aria-hidden="true" style={dot(T.surface, T.soft)} />Answered, did not name you</span>
+      <span><span aria-hidden="true" style={dot("", T.soft, true)} />No answer</span>
     </p>
   );
 }
@@ -1106,6 +1107,10 @@ export default function ResultView(p: {
   walkthrough?: WalkthroughOutcome | null;
   /** The count route has already answered zero. */
   noPlacements?: boolean;
+  /** The rescans this domain has left: "Rescan" in the keyword and market chip when any (rescan-state.ts). */
+  rescan?: { allowed: boolean; nextAt: string | null; left: number } | null;
+  /** An outside partner's scan: the email option says nothing follows up. */
+  partner?: boolean;
   /** Set while the run is still finishing: the answers are final, the brand and source work is not. */
   pending?: { caption: string; error: string | null } | null;
 }) {
@@ -1158,7 +1163,7 @@ export default function ResultView(p: {
               without the reader scrolling to the cluster card. */}
           <div
             data-figure="scan-keyword"
-            style={{ marginTop: "12px", display: "inline-flex", flexWrap: "wrap", gap: "4px 18px", background: T.surface, border: "1px solid " + T.line, borderRadius: "12px", padding: "9px 14px", fontSize: "14px", lineHeight: 1.4, color: T.ink }}
+            style={{ marginTop: "12px", display: "inline-flex", flexWrap: "wrap", gap: "4px 18px", maxWidth: "100%", boxSizing: "border-box", background: T.surface, border: "1px solid " + T.line, borderRadius: "12px", padding: "9px 14px", fontSize: "14px", lineHeight: 1.4, color: T.ink }}
           >
             {cluster ? (
               <span>
@@ -1174,7 +1179,9 @@ export default function ResultView(p: {
               <span style={{ color: T.soft }}>Market </span>
               <strong style={{ fontWeight: 600 }}>{marketLabel(r.market)}</strong>
             </span>
+            {p.rescan?.allowed ? <RescanButton token={p.token} left={p.rescan.left} /> : null}
           </div>
+          <ResultActions token={p.token} domain={p.domain} named={r.engines.reduce((n, e) => n + e.named, 0)} total={r.engines.reduce((n, e) => n + e.answered, 0)} partner={Boolean(p.partner)} />
           <h1 className="res-h1" style={{ margin: "10px 0 0", fontSize: "50px", fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.04, color: T.ink }}>
             {f.headline}
           </h1>

@@ -1,10 +1,11 @@
 /**
- * The edited rescan: one per domain per 30 days (Danny, 1 Dec 2026, hub
+ * The edited rescan: three per domain per 30 days (Danny, 15 Dec 2026, "anyone
+ * can get up to 3 rescans for each domain"; it was one, from 1 Dec 2026, hub
  * suggestion 101).
  *
  * A free scan for a domain that already has a report is served that report.
- * The visitor can now start one fresh scan for the same domain with their own
- * keywords and prompts, and only one: the cap is enforced here, on the server,
+ * The visitor can start fresh scans for the same domain with their own
+ * keywords and prompts, up to RESCAN_LIMIT of them: the cap is enforced here, on the server,
  * keyed on the normalised domain (scheme, www and trailing slash stripped by
  * normalizeDomain), never on anything the browser sends.
  *
@@ -15,17 +16,33 @@
  * the confirm step's, which keeps its own ceilings.
  */
 export const RESCAN_WINDOW_DAYS = 30;
+/** Edited rescans one domain gets per window, on every page and every partner link. The one place this number lives. */
+export const RESCAN_LIMIT = 3;
+/**
+ * Rescans one caller (hashed IP) may start in a rolling day, across all domains - a guard against a script walking the
+ * button, separate from the per-domain limit. Counted from the rows on the server.
+ */
+export const RESCAN_PER_IP_PER_DAY = 20;
 export const DAY_MS = 86_400_000;
 
-export type RescanState = { allowed: boolean; nextAt: string | null };
+export type RescanState = { allowed: boolean; nextAt: string | null; left: number };
 
-/** Pure: given the creation times of the rescans already made, what is allowed. */
+/**
+ * Pure: given the creation times of the rescans already made, what is allowed. `nextAt` is when the next one frees up,
+ * only set once none is left (the oldest live rescan leaves the window).
+ */
 export function rescanState(usedAt: string[], now = Date.now()): RescanState {
   const live = usedAt
     .map((t) => Date.parse(t))
     .filter((t) => Number.isFinite(t) && t > now - RESCAN_WINDOW_DAYS * DAY_MS)
-    .sort((a, b) => b - a);
-  if (live.length === 0) return { allowed: true, nextAt: null };
-  return { allowed: false, nextAt: new Date(live[0] + RESCAN_WINDOW_DAYS * DAY_MS).toISOString() };
+    .sort((a, b) => a - b);
+  const left = Math.max(0, RESCAN_LIMIT - live.length);
+  if (left > 0) return { allowed: true, nextAt: null, left };
+  const freeing = live[live.length - RESCAN_LIMIT];
+  return { allowed: false, nextAt: new Date(freeing + RESCAN_WINDOW_DAYS * DAY_MS).toISOString(), left: 0 };
 }
 
+/** Pure: whether this caller has used up today's rescans. */
+export function ipRescanCapped(todayByIp: number): boolean {
+  return todayByIp >= RESCAN_PER_IP_PER_DAY;
+}

@@ -88,7 +88,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   // it is the wrong one when the database simply did not answer.
   const { data: scan, error: readErr } = await db
     .from("scans")
-    .select("id, domain, status, market, ref, started_at, queued_at, cluster_keyword_status, cluster_keyword_market, cluster_keyword_topic")
+    .select("id, domain, status, market, ref, site_facts, started_at, queued_at, cluster_keyword_status, cluster_keyword_market, cluster_keyword_topic")
     .eq("public_token", token)
     .maybeSingle();
 
@@ -161,7 +161,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   const ownDomain = isInternalDomain(String(scan.domain ?? ""));
   // 4 Nov 2026: an outside partner's scan is theirs, and runs as it did before the gate (handoff.ts EXTERNAL_PARTNERS).
   const partner = externalPartner(scan.ref as string | null);
-  const gated = gateApplies({ team, domain: String(scan.domain ?? ""), ref: scan.ref as string | null });
+  const gated = gateApplies({ team, domain: String(scan.domain ?? ""), ref: scan.ref as string | null, rescan: Boolean((scan.site_facts as { rescan?: boolean } | null)?.rescan) });
   let lead: { email: string; free: boolean; internal: boolean } | null = null;
   if (body.email !== undefined && body.email !== null && body.email !== "") {
     const c = checkLeadEmail(body.email);

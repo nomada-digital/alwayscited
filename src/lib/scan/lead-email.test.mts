@@ -63,7 +63,7 @@ test("4 Nov 2026: an outside partner's scan confirms with no email; any other re
   // The route enforces with the same rule the screen shows, and the confirm route refuses only when it applies.
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
   const route = read("../../app/api/scan/[token]/confirm/route.ts");
-  assert.match(route, /const gated = gateApplies\(\{ team, domain: String\(scan\.domain \?\? ""\), ref: scan\.ref as string \| null \}\);/);
+  assert.match(route, /const gated = gateApplies\(\{ team, domain: String\(scan\.domain \?\? ""\), ref: scan\.ref as string \| null, rescan: Boolean\(\(scan\.site_facts as \{ rescan\?: boolean \} \| null\)\?\.rescan\) \}\);/);
   assert.match(route, /\} else if \(gated\) \{\s*return Response\.json\(\{ error: "email_required"/);
-  assert.match(read("../../components/scan/ScanFlow.tsx"), /gate=\{gateApplies\(\{ team: Boolean\(p\.team\), domain: p\.domain, ref: p\.partner \?\? null \}\)\}/);
+  assert.match(read("../../components/scan/ScanFlow.tsx"), /gate=\{gateApplies\(\{ team: Boolean\(p\.team\), domain: p\.domain, ref: p\.partner \?\? null, rescan: p\.isRescan \?\? false \}\)\}/);
 });
