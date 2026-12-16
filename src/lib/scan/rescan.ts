@@ -1,4 +1,4 @@
-import { RESCAN_WINDOW_DAYS, DAY_MS, ipRescanCapped, rescanState } from "./rescan-state";
+import { RESCAN_NOT_STARTED, RESCAN_WINDOW_DAYS, DAY_MS, ipRescanCapped, rescanState } from "./rescan-state";
 import { normalizeDomain } from "@/lib/scan/domain";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -16,6 +16,8 @@ export async function readRescanState(domainRaw: string): Promise<{ allowed: boo
     .select("created_at")
     .eq("domain", domain)
     .contains("site_facts", { rescan: true })
+    // Only rescans that started: a row still at the confirm step never ran (rescan-state.ts rescanStarted).
+    .neq("status", RESCAN_NOT_STARTED)
     .gte("created_at", since);
   if (error) {
     console.warn(`[scan] could not read the rescan allowance for ${domain}: ${error.message}`);
@@ -31,6 +33,10 @@ export async function readIpRescanCap(ipHash: string, since: string): Promise<{ 
     .select("id", { count: "exact", head: true })
     .eq("ip_hash", ipHash)
     .contains("site_facts", { rescan: true })
+    // Counted from where cost starts, not from where the allowance does: the confirm step's preview already makes a model
+    // call and a DataForSEO read (questions route, preview_calls), so an abandoned row that previewed still counts here.
+    // A row that never previewed cost nothing and does not.
+    .or(`status.neq.${RESCAN_NOT_STARTED},preview_calls.gt.0`)
     .gte("created_at", since);
   if (error) {
     console.warn(`[scan] could not read the rescan count for a caller: ${error.message}`);

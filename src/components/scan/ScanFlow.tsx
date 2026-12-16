@@ -1107,6 +1107,7 @@ export default function ScanFlow(p: {
             noPlacements={noPlacements}
             rescan={p.rescan ?? null}
             partner={Boolean(p.partner)}
+            mailedTo={p.mailedTo ?? null}
             pending={partial ? { caption: stepCaption(progress), error: restError || null } : null}
           />
         ) : null}

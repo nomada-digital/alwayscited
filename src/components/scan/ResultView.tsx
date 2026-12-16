@@ -1111,6 +1111,8 @@ export default function ResultView(p: {
   rescan?: { allowed: boolean; nextAt: string | null; left: number } | null;
   /** An outside partner's scan: the email option says nothing follows up. */
   partner?: boolean;
+  /** The address already on this scan, masked (maskEmail): the report button sends straight to it. */
+  mailedTo?: string | null;
   /** Set while the run is still finishing: the answers are final, the brand and source work is not. */
   pending?: { caption: string; error: string | null } | null;
 }) {
@@ -1182,7 +1184,7 @@ export default function ResultView(p: {
             </span>
             {p.rescan?.allowed ? <RescanButton token={p.token} left={p.rescan.left} /> : null}
           </div>
-          <ResultActions token={p.token} domain={p.domain} named={r.engines.reduce((n, e) => n + e.named, 0)} total={r.engines.reduce((n, e) => n + e.answered, 0)} partner={Boolean(p.partner)} />
+          <ResultActions token={p.token} domain={p.domain} named={r.engines.reduce((n, e) => n + e.named, 0)} total={r.engines.reduce((n, e) => n + e.answered, 0)} partner={Boolean(p.partner)} mailedTo={p.mailedTo ?? null} />
           <h1 className="res-h1" style={{ margin: "10px 0 0", fontSize: "50px", fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.04, color: T.ink }}>
             {f.headline}
           </h1>

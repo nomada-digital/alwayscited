@@ -22,8 +22,10 @@ const BTN: React.CSSProperties = { color: T.ink, background: T.surface, border: 
  * Share: the report's own link is the public link (/scan/<token>, noindex, no email or lead data on it); its og tags carry
  * the headline figure and a card. Copy link, LinkedIn, X, and the phone's share sheet where the browser has one.
  */
-export default function ResultActions(p: { token: string; domain: string; named: number; total: number; partner: boolean }) {
+export default function ResultActions(p: { token: string; domain: string; named: number; total: number; partner: boolean; mailedTo?: string | null }) {
   const [mailOpen, setMailOpen] = useState(false);
+  // Set once the stored address could not be used, so the form is offered instead.
+  const [useForm, setUseForm] = useState(!p.mailedTo);
   const [shareOpen, setShareOpen] = useState(false);
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +37,36 @@ export default function ResultActions(p: { token: string; domain: string; named:
   const line = shareLine(p.domain, p.named, p.total);
   const canNative = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
+  /**
+   * One post, to the door the "Rather not wait?" box uses, with `resend` so a report that was already mailed at completion
+   * goes again (report-resend.ts says why it did not before). No address in the body means the one on the scan. Nothing is
+   * said as sent until the route says the provider accepted it.
+   */
+  async function post(email: string | null): Promise<boolean> {
+    setErr("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/scan/" + p.token + "/email-report", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: email ?? "", resend: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.message ?? "We could not send that just now. Please try again.");
+        return false;
+      }
+      setNote((data.message ?? "Sent - it is in your inbox.") + (data.sent ? " If it is not there in a few minutes, check your spam folder." : ""));
+      track("free_scan_email", { lead_type: "scan_email" });
+      return true;
+    } catch {
+      setErr("We could not reach the checker. Please try again.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const check = checkLeadEmail(to);
@@ -42,25 +74,18 @@ export default function ResultActions(p: { token: string; domain: string; named:
       setErr(to.trim() ? check.message : "Enter your email address.");
       return;
     }
-    setErr("");
-    setBusy(true);
-    try {
-      const res = await fetch("/api/scan/" + p.token + "/email-report", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: to }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErr(data.message ?? "We could not send that just now. Please try again.");
-        return;
-      }
-      setNote((data.message ?? "Sent - it is in your inbox.") + (data.sent ? " If it is not there in a few minutes, check your spam folder." : ""));
-      track("free_scan_email", { lead_type: "scan_email" });
-    } catch {
-      setErr("We could not reach the checker. Please try again.");
-    } finally {
-      setBusy(false);
+    await post(to);
+  }
+
+  /** Press: an address already on the scan is used straight away; otherwise the small form opens. */
+  async function pressMail() {
+    if (mailOpen) {
+      setMailOpen(false);
+      return;
+    }
+    setMailOpen(true);
+    if (p.mailedTo && !note && !busy) {
+      setUseForm(!(await post(null)));
     }
   }
 
@@ -85,7 +110,7 @@ export default function ResultActions(p: { token: string; domain: string; named:
   return (
     <div data-figure="result-actions" style={{ marginTop: "12px" }}>
       <div className="res-actions-row">
-        <button type="button" className="res-btn" style={BTN} aria-expanded={mailOpen} onClick={() => setMailOpen((o) => !o)}>
+        <button type="button" className="res-btn" style={BTN} aria-expanded={mailOpen} onClick={pressMail}>
           Email me this report
         </button>
         <button type="button" className="res-btn" style={BTN} aria-expanded={shareOpen} onClick={() => setShareOpen((o) => !o)}>
@@ -95,6 +120,8 @@ export default function ResultActions(p: { token: string; domain: string; named:
       {mailOpen ? (
         note ? (
           <p aria-live="polite" style={{ margin: "10px 0 0", fontSize: "14px", color: T.ink }}>{note}</p>
+        ) : p.mailedTo && !useForm ? (
+          <p aria-live="polite" style={{ margin: "10px 0 0", fontSize: "14px", color: T.ink }}>{busy ? "Sending to " + p.mailedTo + "..." : err}</p>
         ) : (
           <form onSubmit={send} noValidate style={{ marginTop: "10px", maxWidth: "460px" }}>
             <label htmlFor="result-mail-to" className="sr-only">{OFFER_COPY.label}</label>
@@ -111,7 +138,7 @@ export default function ResultActions(p: { token: string; domain: string; named:
                 aria-invalid={Boolean(err)}
                 style={{ flex: "1 1 200px", minWidth: 0, minHeight: "40px", padding: "0 12px", fontSize: "14px", fontFamily: "inherit", color: T.ink, background: T.surface, border: "1px solid " + T.line, borderRadius: "10px" }}
               />
-              <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Sending..." : "Send"}</button>
+              <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Sending..." : OFFER_COPY.submit}</button>
             </div>
             {err ? <p role="alert" style={{ margin: "6px 0 0", fontSize: "0.8125rem", color: T.badFg }}>{err}</p> : null}
             <p style={{ margin: "6px 0 0", fontSize: "12px", lineHeight: 1.5, color: T.soft }}>

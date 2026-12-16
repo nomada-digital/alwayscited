@@ -25,6 +25,17 @@ export const RESCAN_LIMIT = 3;
 export const RESCAN_PER_IP_PER_DAY = 20;
 export const DAY_MS = 86_400_000;
 
+/**
+ * A rescan counts against the allowance once it has started (16 Dec 2026, Danny, after vital.agency showed "1 rescan left"
+ * with two rows that were only ever opened). Edit & rescan creates the row at the confirm step as `pending_topic`; if the
+ * visitor never presses Run it never ran, so it must not use one up. Started is any status past `pending_topic`:
+ * queued, running, complete or failed (a failed pass was started and has spent the engines).
+ */
+export const RESCAN_NOT_STARTED = "pending_topic";
+export function rescanStarted(status: string | null | undefined): boolean {
+  return typeof status === "string" && status !== "" && status !== RESCAN_NOT_STARTED;
+}
+
 export type RescanState = { allowed: boolean; nextAt: string | null; left: number };
 
 /**

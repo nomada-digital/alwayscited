@@ -5,7 +5,9 @@ import { isPlausibleEmail, normalizeEmail } from "@/lib/email-address";
 import { clientIp, hashIp } from "@/lib/scan/ip";
 import { MAIL_OUTCOMES, type MailOutcome } from "@/lib/scan/mail-outcome";
 import { sendRequestedReport } from "@/lib/scan/report-mail";
+import { resendWaitMs, sentToMessage } from "@/lib/scan/report-resend";
 import { reportMailWaitMessage, reportMailWaitMs } from "@/lib/scan/report-mail-limit";
+import { maskEmail } from "@/lib/scan/mask-email";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkLeadEmail } from "@/lib/scan/lead-email";
 import { domainTakesMail } from "@/lib/scan/lead-email-mx";
@@ -96,7 +98,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     return NextResponse.redirect(new URL(`/scan/${encodeURIComponent(token)}?mail=${code}`, req.url), 303);
   }
 
-  let body: { email?: string };
+  let body: { email?: string; resend?: boolean };
   try {
     body = await req.json();
   } catch {
@@ -105,53 +107,18 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   return answer(req, token, body);
 }
 
-async function answer(req: Request, token: string, body: { email?: string }): Promise<Response> {
-
-  const email = normalizeEmail(body.email ?? "");
-
-  /**
-   * The bound the server reads, not the one the input carries.
-   *
-   * `SCAN_LIMITS.email` is 254, the longest an address may be over SMTP, and it
-   * is the same constant the field's `maxLength` uses - which stops a visitor
-   * typing and stops nothing at all about a post that never rendered the page.
-   * What is unbounded without this is the `to:` header of a message we pay to
-   * send and a `text` column that will take whatever arrives.
-   */
-  if (email.length > SCAN_LIMITS.email) {
-    return Response.json(
-      { error: "bad_email", message: MAIL_OUTCOMES.long.message },
-      { status: 400 },
-    );
-  }
-  /**
-   * And the shape, through the one validator.
-   *
-   * It is also the half of header safety that `headerSafe` does not cover:
-   * neither side of the address may hold whitespace, so a newline cannot reach
-   * the `to:` header by construction. `headerSafe` guards the subject, inside
-   * `sendReportReadyEmail`.
-   */
-  if (!isPlausibleEmail(email)) {
-    return Response.json(
-      { error: "bad_email", message: MAIL_OUTCOMES.bad.message },
-      { status: 400 },
-    );
-  }
-  // 4 Nov 2026 (UX audit, Danny): a personal address is accepted and flagged, as the report gate does; a disposable
-  // inbox or a domain with no mail server is refused (lib/scan/lead-email.ts).
-  const lead = checkLeadEmail(email);
-  if (!lead.ok) {
-    return Response.json({ error: "bad_email", message: MAIL_OUTCOMES.disposable.message }, { status: 400 });
-  }
-  if (!lead.internal && !(await domainTakesMail(lead.domain))) {
-    return Response.json({ error: "bad_email", message: MAIL_OUTCOMES.nomail.message }, { status: 400 });
-  }
+async function answer(req: Request, token: string, body: { email?: string; resend?: boolean }): Promise<Response> {
+  // A finished report's own button (report-resend.ts): send again, to the address typed or else the one on the scan.
+  const resend = body.resend === true;
+  let email = normalizeEmail(body.email ?? "");
+  const typed = email !== "";
+  const bad = typed || !resend ? await checkAddress(email) : null;
+  if (bad) return bad;
 
   const db = supabaseAdmin();
   const { data: scan, error: readErr } = await db
     .from("scans")
-    .select("id, status, report_email_sent_at, report_email_message_id")
+    .select("id, status, report_email, report_email_sent_at, report_email_message_id")
     .eq("public_token", token)
     .maybeSingle();
 
@@ -197,6 +164,39 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
       .select("id");
     if (freeErr) console.warn(`[scan] could not give back a stale report email claim for ${scan.id}: ${freeErr.message}`);
     else if (freed?.length) sentAt = null;
+  }
+  // A resend on a finished report: the claim is given back, at most once a minute per scan, so the one send can go again.
+  // Only after the typed address (or the one on the scan) has passed the same checks as a first send.
+  const stored = typeof scan.report_email === "string" ? normalizeEmail(scan.report_email) : "";
+  let sameAddress = false;
+  if (resend && scan.status === "complete") {
+    if (!typed) {
+      if (!stored) return Response.json({ error: "bad_email", message: MAIL_OUTCOMES.bad.message }, { status: 400 });
+      email = stored;
+      sameAddress = true;
+    } else {
+      sameAddress = email === stored;
+    }
+    if (sentAt) {
+      const wait = resendWaitMs(sentAt, Date.now());
+      if (wait > 0) {
+        return Response.json(
+          { error: "too_soon", message: "It was sent a moment ago. Give it a minute, then check your spam folder before sending again." },
+          { status: 429, headers: { "retry-after": String(Math.ceil(wait / 1000)) } },
+        );
+      }
+      const { data: freed, error: freeErr } = await db
+        .from("scans")
+        .update({ report_email_sent_at: null, report_email_message_id: null })
+        .eq("id", scan.id)
+        .eq("report_email_sent_at", sentAt)
+        .select("id");
+      if (freeErr) {
+        console.warn(`[scan] could not give back the report email claim for a resend of ${scan.id}: ${freeErr.message}`);
+        return Response.json({ error: "write_failed", message: MAIL_OUTCOMES.failed.message }, { status: 502 });
+      }
+      if (freed?.length) sentAt = null;
+    }
   }
   if (sentAt) {
     return Response.json({ sent: true, email, message: MAIL_OUTCOMES.already.message });
@@ -251,7 +251,8 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
     );
   }
 
-  const waitMs = reportMailWaitMs(recent?.report_email_at as string | null, Date.now());
+  // The cross-scan cooldown is for strangers: an address this scan already holds is not one (a resend to it is bounded per scan).
+  const waitMs = sameAddress ? 0 : reportMailWaitMs(recent?.report_email_at as string | null, Date.now());
   if (waitMs > 0) {
     return Response.json(
       { error: "too_soon", message: reportMailWaitMessage(waitMs) },
@@ -261,7 +262,7 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
 
   const { error: writeErr } = await db
     .from("scans")
-    .update({ report_email: email, report_email_at: new Date().toISOString(), report_email_ip_hash: ipHash, email_free_domain: lead.free })
+    .update({ report_email: email, report_email_at: new Date().toISOString(), report_email_ip_hash: ipHash, email_free_domain: (() => { const c = checkLeadEmail(email); return c.ok ? c.free : null; })() })
     .eq("id", scan.id)
     // Not over a message that has already gone. The read above is a tick old
     // and the pipeline can complete between the two, so the filter is the thing
@@ -295,7 +296,7 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
       return Response.json({ error: "send_failed", message: MAIL_OUTCOMES.sendfailed.message }, { status: 502 });
     }
     if (outcome === "none") return Response.json({ sent: true, email, message: MAIL_OUTCOMES.already.message });
-    return Response.json({ sent: true, email, message: MAIL_OUTCOMES.sent.message });
+    return Response.json({ sent: true, to: resend ? maskEmail(email) : undefined, message: resend ? sentToMessage(email) : MAIL_OUTCOMES.sent.message });
   }
 
   return Response.json({
@@ -303,4 +304,48 @@ async function answer(req: Request, token: string, body: { email?: string }): Pr
     email,
     message: MAIL_OUTCOMES.queued.message,
   });
+}
+
+/** The checks every address goes through before it is written or mailed. Null when it passes. */
+async function checkAddress(email: string): Promise<Response | null> {
+  /**
+   * The bound the server reads, not the one the input carries.
+   *
+   * `SCAN_LIMITS.email` is 254, the longest an address may be over SMTP, and it
+   * is the same constant the field's `maxLength` uses - which stops a visitor
+   * typing and stops nothing at all about a post that never rendered the page.
+   * What is unbounded without this is the `to:` header of a message we pay to
+   * send and a `text` column that will take whatever arrives.
+   */
+  if (email.length > SCAN_LIMITS.email) {
+    return Response.json(
+      { error: "bad_email", message: MAIL_OUTCOMES.long.message },
+      { status: 400 },
+    );
+  }
+  /**
+   * And the shape, through the one validator.
+   *
+   * It is also the half of header safety that `headerSafe` does not cover:
+   * neither side of the address may hold whitespace, so a newline cannot reach
+   * the `to:` header by construction. `headerSafe` guards the subject, inside
+   * `sendReportReadyEmail`.
+   */
+  if (!isPlausibleEmail(email)) {
+    return Response.json(
+      { error: "bad_email", message: MAIL_OUTCOMES.bad.message },
+      { status: 400 },
+    );
+  }
+  // 4 Nov 2026 (UX audit, Danny): a personal address is accepted and flagged, as the report gate does; a disposable
+  // inbox or a domain with no mail server is refused (lib/scan/lead-email.ts).
+  const lead = checkLeadEmail(email);
+  if (!lead.ok) {
+    return Response.json({ error: "bad_email", message: MAIL_OUTCOMES.disposable.message }, { status: 400 });
+  }
+  if (!lead.internal && !(await domainTakesMail(lead.domain))) {
+    return Response.json({ error: "bad_email", message: MAIL_OUTCOMES.nomail.message }, { status: 400 });
+  }
+
+  return null;
 }
