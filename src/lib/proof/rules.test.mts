@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CHECKS, type ItemRow, NOT_FOR_CUSTOMERS, audienceOf, checkTotals, effective, ownPage, passesAll, score, shapeProof, sortGaps, strengths, summary, wording } from "./rules.ts";
+import { CHECKS, type ItemRow, NOT_FOR_CUSTOMERS, audienceOf, checkTotals, dedupeItems, roleIsNamed, effective, ownPage, passesAll, score, shapeProof, sortGaps, strengths, summary, wording } from "./rules.ts";
 
 /**
  * The proof gap section (Danny, 20 Dec 2026): the four checks, B2B and B2C wording, the strengths-first score, the
@@ -153,4 +153,42 @@ test("census: the audit is append-only and the tables are never deleted from", (
     assert.doesNotMatch(code(f), /\.delete\(|\bdelete from\b|\btruncate table\b/i, `${f} deletes`);
   }
   assert.match(read("supabase/scripts/proof-audit.mts"), /insert into proof_audits/);
+});
+
+test("the same quote or story found twice counts once: by normalised quote, else by title and address", () => {
+  const a = item({ id: "a", quote: "We had been struggling to find a House Manager, and Michael found us one.", url: "https://x.test/" });
+  const b = item({ id: "b", quote: "  we had been struggling to find a house manager and michael found us one  ", url: "https://x.test/testimonials", problem_first: true });
+  const c = item({ id: "c", quote: "A different quote that is long enough to be its own piece." });
+  assert.deepEqual(dedupeItems([a, b, c]).map((i) => i.id), ["b", "c"], "the copy that passes more checks is kept, in its first position's order");
+  const s1 = item({ id: "s1", kind: "case_study", quote: null, title: "Building a Palace Team", url: "https://x.test/cs/palace/" });
+  const s2 = item({ id: "s2", kind: "case_study", quote: null, title: "Building a palace team!", url: "https://www.x.test/cs/palace", own_page: true });
+  const s3 = item({ id: "s3", kind: "case_study", quote: null, title: "Building a Palace Team", url: "https://x.test/cs/other" });
+  assert.deepEqual(dedupeItems([s1, s2, s3]).map((i) => i.id), ["s2", "s3"]);
+  assert.equal(shapeProof({ audit: null, items: [a, b, c], gaps: [], actions: [] }, false).items.length, 2, "the view de-duplicates too");
+});
+
+test("MOR keeps its clients anonymous on purpose: a role counts as a named quote there and nowhere else", () => {
+  assert.equal(roleIsNamed("mortalentboutique-com"), true);
+  assert.equal(roleIsNamed("common-agency"), false);
+});
+
+test("census: an action marked done is written to Work completed as on-page work, once, by the one work_items writer", () => {
+  const edit = code("src/lib/proof/edit.ts");
+  assert.match(edit, /logProofWork\(clientId, by, title, row\.detail\)/);
+  assert.match(edit, /status === "done" && old\.status !== "done"/);
+  const work = code("src/lib/dash/work.ts");
+  assert.match(work, /kind: "on_page"/);
+  assert.match(work, /\.eq\("title", t\)/, "one row per title");
+  assert.doesNotMatch(edit, /from\("work_items"\)/, "work_items is written from work.ts only");
+});
+
+test("census: the on-site card is on the managed page and, as an opportunity, on the tracking plan page; the nav item is a sub-item beside Schema", () => {
+  assert.match(read("src/app/dashboards/[client]/managed/page.tsx"), /<OnSiteCard [^>]*\bpaid\b/);
+  assert.match(read("src/app/dashboards/[client]/plan/page.tsx"), /<OnSiteCard [^>]*paid=\{false\}/);
+  const card = read("src/components/dash/OnSiteCard.tsx");
+  assert.match(card, /How well do you articulate your experience\?/);
+  assert.match(card, /See everything we found/);
+  assert.match(card, /Fixing these gaps is part of the <TierName tier="cited" \/> plan/);
+  const shell = read("src/components/dash/Shell.tsx");
+  assert.match(shell, /label: "Schema"[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*label: "Your experience", icon: "edit", sub: true/);
 });

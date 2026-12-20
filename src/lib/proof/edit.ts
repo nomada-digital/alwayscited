@@ -2,6 +2,7 @@ import "server-only";
 
 import { PROOF_LIMITS } from "@/config/contact";
 import { audit } from "@/lib/agency/edit";
+import { logProofWork } from "@/lib/dash/work";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 import { CHECKS, type ActionStatus } from "./rules";
@@ -60,6 +61,7 @@ export async function proofEdit(clientId: string, by: string, b: Record<string, 
         const { error } = await db.from("proof_actions").insert({ ...row, client_domain_id: clientId, created_by: by });
         if (error) return { ok: false, message: error.message };
         await audit(db, clientId, by, "proof_action_add", null, null, row);
+        if (status === "done") await logProofWork(clientId, by, title, row.detail);
         return { ok: true };
       }
       if (!id) return { ok: false, message: "bad action" };
@@ -69,6 +71,7 @@ export async function proofEdit(clientId: string, by: string, b: Record<string, 
       const { error } = await db.from("proof_actions").update(row).eq("id", id).eq("client_domain_id", clientId);
       if (error) return { ok: false, message: error.message };
       await audit(db, clientId, by, "proof_action_update", id, old, row);
+      if (status === "done" && old.status !== "done") await logProofWork(clientId, by, title, row.detail);
       return { ok: true };
     }
     case "action_archive": {

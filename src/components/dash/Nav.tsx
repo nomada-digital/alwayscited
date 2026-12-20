@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import Icon from "./Icon";
 
-export type NavItem = { href: string; label: string; icon: string; n?: number | null };
+export type NavItem = { href: string; label: string; icon: string; n?: number | null; sub?: boolean };
 
 /** The sidebar's links. Active by path: the overview only on its own path, the rest on theirs and below. */
 export function Nav({ items, root }: { items: NavItem[]; root: string }) {
@@ -15,7 +15,7 @@ export function Nav({ items, root }: { items: NavItem[]; root: string }) {
       {items.map((it) => {
         const on = it.href === root ? path === root : path === it.href || path.startsWith(`${it.href}/`);
         return (
-          <Link key={it.href} href={it.href} aria-current={on ? "page" : undefined} prefetch>
+          <Link key={it.href} href={it.href} aria-current={on ? "page" : undefined} prefetch style={it.sub ? { paddingLeft: 34, fontSize: 13.5 } : undefined}>
             <Icon name={it.icon} />
             {it.label}
             {it.n ? <span className="n">{it.n}</span> : null}

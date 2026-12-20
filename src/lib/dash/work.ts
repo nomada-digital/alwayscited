@@ -71,7 +71,21 @@ export async function readWork(clientId: string, db?: SupabaseClient): Promise<W
     if (!absent(error)) console.warn(`[dash] work items read failed: ${error.message}`);
     return [];
   }
-  return ((data ?? []) as WorkRow[]).map(toWorkItem);
+  const rows = (data ?? []) as WorkRow[];
+  // 20 Dec 2026: a done action in "How well do you articulate your experience?" is on-page work too. It is written to
+  // work_items when marked done (proof/edit.ts), but the hub's work sync deletes rows it did not write, so the done
+  // action itself is read here as well; a row already there under the same title is not shown twice.
+  const have = new Set(rows.map((r) => r.title.trim().toLowerCase()));
+  const { data: done, error: dErr } = await (db ?? supabaseAdmin())
+    .from("proof_actions")
+    .select("id, title, detail, month")
+    .eq("client_domain_id", clientId)
+    .eq("status", "done")
+    .is("archived_at", null);
+  const extra: WorkRow[] = dErr ? [] : ((done ?? []) as { id: string; title: string; detail: string | null; month: string }[])
+    .filter((a) => !have.has(a.title.trim().toLowerCase()))
+    .map((a) => ({ id: a.id, done_on: a.month, title: a.title, kind: "on_page", note: a.detail, file_path: null, file_name: null }));
+  return [...rows, ...extra].sort((a, b) => (a.done_on < b.done_on ? 1 : a.done_on > b.done_on ? -1 : 0)).map(toWorkItem);
 }
 
 /** The link a work item's file opens through: the work route on this request's base, never a storage URL. */
@@ -124,4 +138,24 @@ export async function workFileUrl(clientId: string, id: string): Promise<string 
     return null;
   }
   return signed.signedUrl;
+}
+
+/**
+ * An experience action marked done is also a line in Work completed (Danny, 20 Dec 2026): a work_items row of kind
+ * on_page, titled with the action, dated today. The one write to work_items from this app (the hub writes the rest, and
+ * its work sync removes any row it did not write, which is why readWork also reads done actions). One row per title, so
+ * marking it done again adds nothing. Never fatal to the edit: the action's own status is the record.
+ */
+export async function logProofWork(clientId: string, by: string, title: string, detail: string | null): Promise<void> {
+  try {
+    const db = supabaseAdmin();
+    const t = title.slice(0, 160);
+    const { data, error: readErr } = await db.from("work_items").select("id").eq("client_domain_id", clientId).eq("kind", "on_page").eq("title", t).limit(1);
+    if (readErr) { console.warn(`[dash] could not check work items: ${readErr.message}`); return; }
+    if (data && data.length) return;
+    const { error } = await db.from("work_items").insert({ client_domain_id: clientId, done_on: new Date().toISOString().slice(0, 10), title: t, kind: "on_page", note: detail ? detail.slice(0, 2000) : null, added_by: by.slice(0, 120) });
+    if (error) console.warn(`[dash] could not log work: ${error.message}`);
+  } catch (e) {
+    console.warn(`[dash] could not log work: ${(e as Error).message}`);
+  }
 }

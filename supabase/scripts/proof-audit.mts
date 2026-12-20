@@ -19,6 +19,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
+import { dedupeItems, roleIsNamed } from "../../src/lib/proof/rules.ts";
+
 const REF = "bhvjmlrekrwlrabpysja";
 const MODEL = "claude-sonnet-5-5";
 const UA = "alwayscited-proof-audit/1.0 (+https://alwayscited.com)";
@@ -157,7 +159,7 @@ const byUrl = new Map(pages.map((p) => [key(p.url), p]));
 const has = (p: Page | undefined, s: string | null) => !!s && !!p && norm(p.text).includes(norm(s).slice(0, 160));
 const serviceBodies = pages.filter((p) => p.role === "service");
 const seen = new Set<string>();
-const items = raw.flatMap((r) => {
+const found = raw.flatMap((r) => {
   const p = byUrl.get(key(r.page_url)); if (!p || !["case_study", "testimonial", "review"].includes(r.kind)) return [];
   const quote = bad(r.quote) ? null : r.quote!.trim();
   if (quote && !has(p, quote)) return [];
@@ -170,11 +172,15 @@ const items = raw.flatMap((r) => {
   const from = own ? serviceBodies.filter((s) => key(s.url) !== key(p.url) && s.links.some((l) => key(l.href) === key(p.url))).map((s) => s.url) : [];
   return [{
     kind: r.kind, title: bad(r.title) ? null : r.title!.trim().slice(0, 200), quote: quote?.slice(0, 400) ?? null, person, role, organisation,
-    url: p.url, own_page: own, problem_first: problemOk, has_numbers: numOk, named_quote: !!quote && !!person && !!(role || organisation), linked_from_service: from.length > 0, linked_from: from,
+    url: p.url, own_page: own, problem_first: problemOk, has_numbers: numOk, named_quote: (!!quote && !!person && !!(role || organisation)) || (roleIsNamed(slug) && !!role), linked_from_service: from.length > 0, linked_from: from,
     services: (r.services ?? []).filter((s) => labels.includes(s)),
     evidence: { ...(problemOk ? { problem_first: r.problem_evidence } : {}), ...(numOk ? { has_numbers: r.numbers_evidence } : {}), ...(quote && person ? { named_quote: [person, role, organisation].filter(Boolean).join(", ") } : {}), ...(from.length ? { linked_from_service: from[0] } : {}) },
   }];
 });
+
+// The same quote or story found twice counts once (Danny, 20 Dec 2026): by normalised quote, else title and address.
+const items = dedupeItems(found.map((i) => ({ ...i, override: {} }))).map(({ override: _o, ...rest }) => { void _o; return rest; });
+console.log(`  ${found.length - items.length} duplicate items dropped`);
 
 const gaps = services.map((s) => ({ label: s.label, kind: s.kind === "sector" ? "sector" : "service", proof_count: items.filter((i) => i.services.includes(s.label)).length, sold_on_url: s.sold_on_url && byUrl.has(key(s.sold_on_url)) ? s.sold_on_url : null }));
 const passAll = items.filter((i) => i.problem_first && i.has_numbers && i.named_quote && i.linked_from_service).length;

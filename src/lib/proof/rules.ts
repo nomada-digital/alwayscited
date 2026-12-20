@@ -128,6 +128,30 @@ export function checkTotals(items: Pick<ItemRow, Check | "override">[]): Record<
 /** Zero-proof rows first, then the least covered. */
 export const sortGaps = <T extends Pick<GapRow, "proof_count" | "label">>(g: T[]): T[] => [...g].sort((a, b) => a.proof_count - b.proof_count || a.label.localeCompare(b.label));
 
+const squash = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/&amp;/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
+const urlKey = (u: string | null | undefined) => { try { const x = new URL(u ?? ""); return `${x.host.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}`.toLowerCase(); } catch { return squash(u); } };
+
+/**
+ * The same quote or story is often found twice (a homepage carousel repeats, a page and its print view). One row per
+ * normalised quote, or per title and address when there is no quote (Danny, 20 Dec 2026). The row kept is the one that
+ * passes the most checks, then the one with its own page; the order of the rest is unchanged. Used by the page and by
+ * the audit script, so the count on the card is the count in the list.
+ */
+export function dedupeItems<T extends Pick<ItemRow, Check | "override" | "own_page" | "quote" | "title" | "url">>(items: T[]): T[] {
+  const keyOf = (i: T) => { const q = squash(i.quote).slice(0, 140); return q.length >= 20 ? `q:${q}` : `t:${squash(i.title)}|${urlKey(i.url)}`; };
+  const best = new Map<string, T>();
+  for (const i of items) {
+    const k = keyOf(i);
+    const had = best.get(k);
+    if (!had || passCount(i) > passCount(had) || (passCount(i) === passCount(had) && ownPage(i) && !ownPage(had))) best.set(k, i);
+  }
+  return items.filter((i) => best.get(keyOf(i)) === i);
+}
+
+/** A quote with the person's role counts as named where the client keeps its own clients anonymous on purpose (MOR: UHNW clients). */
+export const ROLE_COUNTS_AS_NAMED = ["mortalentboutique-com"] as const;
+export const roleIsNamed = (slug: string) => (ROLE_COUNTS_AS_NAMED as readonly string[]).includes(slug);
+
 export type ProofView = { audit: AuditRow | null; items: ItemRow[]; gaps: GapRow[]; actions: ActionRow[] };
 
 /**
@@ -143,7 +167,7 @@ export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { in
   };
   return {
     audit: raw.audit,
-    items: raw.items.map(strip),
+    items: dedupeItems(raw.items).map(strip),
     gaps: raw.gaps,
     actions: raw.actions.filter((a) => !a.archived_at).map((a) => { const { archived_at: _a, ...rest } = a; void _a; return strip(rest as ActionRow); }),
   };

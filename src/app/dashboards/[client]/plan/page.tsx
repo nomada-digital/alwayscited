@@ -5,12 +5,15 @@ import { Meter, TargetPage } from "@/components/dash/Figures";
 import Nudges from "@/components/dash/Nudges";
 import { Delivery } from "@/components/dash/PlanCard";
 import { PageHead } from "@/components/dash/Shell";
+import OnSiteCard from "@/components/dash/OnSiteCard";
 import WorkCompleted from "@/components/dash/WorkCompleted";
 import { PACK_CLUSTERS, PACK_KEYWORDS, PACK_PROMPTS, trackingPackPrice } from "@/config/pricing";
 import { SITE_ORIGIN } from "@/lib/app-host";
 import { readInvoices } from "@/lib/dash/invoices";
 import { pageData } from "@/lib/dash/page-data";
+import { isSampleClient } from "@/lib/dash/host";
 import { readWork } from "@/lib/dash/work";
+import { readAudience, readProof } from "@/lib/proof/proof-data";
 import { RETENTION_DAYS } from "@/lib/tracking/retention";
 import { TIER_ORDER, packLine, packageIncludes, planCopy, tierInfo } from "@/lib/dash/plan";
 
@@ -45,6 +48,10 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
   const inv = ws.role === "owner" && !demo && !viewAs ? await readInvoices(raw.client.id) : null;
   // sg-35: Work completed sits on Managed for a paid plan; a tracking plan has no Managed page, so it sits here.
   const work = ws.client.tier === "tracked" && (!demo || viewAs) ? await readWork(raw.client.id) : [];
+  // 20 Dec 2026: a tracking plan sees the on-site opportunity as something the alwayscited plan adds (no new price).
+  const tracking = ws.client.tier === "tracked";
+  const proof = tracking && !isSampleClient(raw.client.id) ? await readProof(raw.client.id, false) : null;
+  const proofAudience = proof ? await readAudience(raw.client.id) : "b2b";
   const invDay = (s: number | null) => (s ? new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "-");
   const billingWhy = typeof sp.billing === "string" ? (BILLING_WHY[sp.billing] ?? null) : null;
   const trialWhy = sp.trial === "cancelled" ? TRIAL_DONE.cancelled : sp.trial === "refused" ? TRIAL_DONE.refused : null;
@@ -84,6 +91,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           </div>
         </div>
       </div>
+      {proof ? <OnSiteCard view={proof} a={proofAudience} paid={false} today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref="#plans" /> : null}
       <WorkCompleted items={work} base={base} slug={slug} />
       <div className="dash-card" id="billing">
         <div className="dash-card-head">
@@ -142,7 +150,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
         ) : null}
         {trialWhy ? <div className={sp.trial === "cancelled" ? "banner" : "field-err"} role="status" style={{ marginTop: 10 }}>{trialWhy}</div> : null}
       </div>
-      <div className="dash-card">
+      <div className="dash-card" id="plans">
         <h2>The four plans</h2>
         <p className="intro">Each one does everything the one before it does. Tracking tells you where you stand; the rest is us getting you named.</p>
         <div className="ladder" style={{ marginTop: 14 }}>

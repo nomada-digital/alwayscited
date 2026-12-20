@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import TierName from "@/components/TierName";
 import { Change, Pos, Rate, Spark, TargetPage, fullDay, pct } from "@/components/dash/Figures";
 import { PageHead } from "@/components/dash/Shell";
+import OnSiteCard from "@/components/dash/OnSiteCard";
 import WorkCompleted from "@/components/dash/WorkCompleted";
 import PlanControls from "@/components/dash/PlanControls";
 import { CONTACT_EMAIL } from "@/config/contact";
@@ -13,7 +14,9 @@ import { deliverables, delivered, tierInfo } from "@/lib/dash/plan";
 import { money, monthDay, nextMonthStart } from "@/lib/dash/plan-change";
 import { priceFor } from "@/lib/dash/plan-requests";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isSampleClient } from "@/lib/dash/host";
 import { readWork } from "@/lib/dash/work";
+import { readAudience, readProof } from "@/lib/proof/proof-data";
 import { PLACEMENT_KIND_LABEL, type ClusterView, type Workspace } from "@/lib/dash/types";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +39,10 @@ export default async function Managed({ params, searchParams }: { params: Promis
   if (ws.client.tier === "tracked") redirect(`${base}/${slug}/plan`);
   // sg-35: the hub's record of work done, for the customer and the hub's view-as; never on a demo link (work.ts).
   const work = demo && !viewAs ? [] : await readWork(raw.client.id);
+  // 20 Dec 2026: the on-site opportunity sits beside the on-site deliverable and Work completed (no internal notes: staff=false).
+  const sample0 = isSampleClient(raw.client.id);
+  const proof = sample0 ? null : await readProof(raw.client.id, false);
+  const proofAudience = sample0 ? "b2b" : await readAudience(raw.client.id);
   const managed = ws.clusters.filter((c) => c.managed);
   const trackedOnly = ws.clusters.filter((c) => !c.managed);
   const sample = managed.some((c) => c.placements.some((p) => p.sample));
@@ -60,6 +67,7 @@ export default async function Managed({ params, searchParams }: { params: Promis
       ) : (
         managed.map((c, i) => <ManagedCluster key={c.id} ws={ws} c={c} n={i + 1} href={`${base}/${slug}/clusters/${c.id}`} />)
       )}
+      {proof ? <OnSiteCard view={proof} a={proofAudience} paid today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref={`${base}/${slug}/plan#plans`} /> : null}
       <WorkCompleted items={work} base={base} slug={slug} />
       <PlanControls
         slug={slug}
