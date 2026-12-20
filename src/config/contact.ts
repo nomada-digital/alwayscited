@@ -132,6 +132,9 @@ export const LINK_LIMITS = { url: 500, anchor: 200, note: 1000, day: 10, slug: 8
 export const CONNECT_LIMITS = { gaProperty: 24 };
 
 /** Suggest a change on a view-as page (10 Nov 2026, lib/dash/suggest.ts): the note, as the hub's ac-suggest keeps it. */
+/** The proof section's agency edit fields (20 Dec 2026): the same bounds proof_actions and proof_items check in the database. */
+export const PROOF_LIMITS = { title: 200, detail: 1000, note: 2000, month: 10 };
+
 export const SUGGEST_LIMITS = { note: 2000 };
 
 // `website`: asked only when the order has no scan (R158, 1 Oct 2026); a hostname's own bound.

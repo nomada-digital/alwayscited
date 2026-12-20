@@ -37,6 +37,8 @@ export default function Shell({ ws, others, base, demo = false, viewAs = null, b
     { href: `${root}/sources`, label: "Sources", icon: "sources" },
     { href: `${root}/opportunities`, label: "Opportunities", icon: "opportunities", n: ws.opportunities.length || null },
     { href: `${root}/integrations`, label: "Integrations", icon: "integrations" },
+    // 20 Dec 2026: the proof gap view, grouped with the on-site work (schema, work, managed) in the alwayscited plan.
+    { href: `${root}/proof`, label: "Your experience", icon: "edit" },
     { href: `${root}/schema`, label: "Schema", icon: "edit" },
     // 26 Nov 2026: ready-to-paste prompts Nomada has published for this customer; the link shows once there is one.
     ...(prompts ? [{ href: `${root}/prompts`, label: "Prompts for your site", icon: "edit", n: prompts }] : []),
