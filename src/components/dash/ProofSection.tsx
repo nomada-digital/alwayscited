@@ -92,7 +92,7 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
               {i.title ? <div style={{ fontWeight: 700, marginTop: 6 }}>{i.title}</div> : null}
               {i.quote ? <p style={{ margin: "6px 0 0", fontSize: 14 }}>&ldquo;{i.quote.length > 220 ? `${i.quote.slice(0, 217)}...` : i.quote}&rdquo;</p> : null}
               <div className="sub" style={{ marginTop: 4 }}>{who || "No named person on the page"}</div>
-              {i.url ? <div className="sub" style={{ overflowWrap: "anywhere" }}><a href={i.url} target="_blank" rel="noopener noreferrer">{where(i.url)}</a></div> : null}
+              {i.url ? <div className="sub" style={{ overflowWrap: "anywhere" }}>Found on <a href={i.url} target="_blank" rel="noopener noreferrer">{where(i.url)}</a></div> : null}
               <Checks item={i} a={a} />
               {evid.length ? (
                 <details style={{ marginTop: 8 }}>
