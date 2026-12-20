@@ -83,7 +83,7 @@ STEP 4. FIX THE ADDRESSES
 - The comparison page does not belong under case studies. Move it to the knowledge centre or a comparisons section and redirect the old address.
 
 STEP 5. ONE SET OF SIZE FACTS
-- Today the homepage and Pricing say 300+ organisations and the About page says 150+. Pick one wording and use it everywhere.
+- Today the homepage, Pricing and the case studies page say 300+ organisations and only the About page says 150+. Pick one wording and use it everywhere.
 - Ask Ash to confirm these four figures before you publish any of them: active organisations; volunteers on the platform; hours logged; the largest single deployment. Do not publish a number until Ash confirms it.
 - Every counter (the animated figures) must be readable text in the HTML, not a number that only appears once JavaScript runs.
 
@@ -101,11 +101,11 @@ export const CLIENT_ACTIONS: readonly ClientAction[] = [
     settingKey: "client_action_volunteero_case_studies",
     title: "Make every case study readable by AI",
     lead: "Your proposal included restructuring the case studies so AI tools can read your scale. Copy the brief below into Claude and let it make the changes on volunteero.org, in order, with no design changes.",
-    checkedOn: "15 December 2026",
+    checkedOn: "20 December 2026",
     evidence: [
-      "The case studies page now lists every case study in its HTML. Keep it that way.",
-      "No case study states client, sector and size as plain facts for a crawler to quote, and we found no size hubs such as 1,000+ volunteers.",
-      "The homepage and Pricing say 300+ organisations. The About page says 150+.",
+      "The case studies page lists all 34 case studies in its HTML, and the old /major-events-2 address now redirects to the ICC Women's T20 World Cup case study. Keep it that way.",
+      "No case study states client, sector and size as a panel of plain facts for a crawler to quote. The Oxford University Hospital Trust case study says around 200 volunteers in one place and a 300-strong cohort in another. There are sector pages under /sectors, but no size hubs such as 1,000+ volunteers.",
+      "The homepage, Pricing and the case studies page say 300+ organisations. Only the About page still says 150+.",
     ],
     done: CASE_STUDY_DONE,
     brief: VOLUNTEERO_BRIEF.replace("{{DONE}}", NUMBERED(CASE_STUDY_DONE)),

@@ -137,7 +137,7 @@ test("census: the badge, the explainer and the tracked-tier line are on the page
 });
 
 test("census: no vendor names, placement costs or em-dashes in the section's copy or its migration", () => {
-  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/lib/proof/rules.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
+  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/components/dash/OnSiteCard.tsx", "src/lib/proof/rules.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
     const src = code(f).replace(/export const NOT_FOR_CUSTOMERS.*\n/, "");
     assert.ok(!NOT_FOR_CUSTOMERS.test(src), `${f} names a vendor or a cost`);
     assert.ok(!src.includes("\u2014"), `${f} has an em-dash`);
