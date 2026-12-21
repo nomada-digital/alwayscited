@@ -20,7 +20,7 @@ export async function readProof(clientId: string, staff: boolean): Promise<Proof
   try {
     const { data: audit, error } = await db.from("proof_audits").select("id, run_at, source, pages_read").eq("client_domain_id", clientId).order("run_at", { ascending: false }).limit(1).maybeSingle();
     if (error) return empty;
-    const [{ data: itemRows, error: itemErr }, { data: gapRows, error: gapErr }, { data: actionRows, error: actionErr }, { data: sectorRows }] = await Promise.all([
+    const [{ data: itemRows, error: itemErr }, { data: gapRows, error: gapErr }, { data: actionRows, error: actionErr }, { data: sectorRows, error: sectorErr }] = await Promise.all([
       audit ? db.from("proof_items").select(staff ? `${ITEM_COLS}, internal_note` : ITEM_COLS).eq("audit_id", (audit as AuditRow).id).order("kind").order("title") : Promise.resolve({ data: [], error: null }),
       audit ? db.from("proof_gaps").select("id, label, kind, proof_count, sold_on_url").eq("audit_id", (audit as AuditRow).id) : Promise.resolve({ data: [], error: null }),
       db.from("proof_actions").select(staff ? `${ACTION_COLS}, internal_note` : ACTION_COLS).eq("client_domain_id", clientId).is("archived_at", null).order("month", { ascending: false }).order("created_at"),
@@ -28,8 +28,9 @@ export async function readProof(clientId: string, staff: boolean): Promise<Proof
       audit ? db.from("proof_sectors").select(staff ? `${SECTOR_COLS}, internal_note` : SECTOR_COLS).eq("audit_id", (audit as AuditRow).id).order("run_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
     ]);
     if (itemErr || gapErr || actionErr) return empty;
+    if (sectorErr) console.warn(`[proof] sectors not read, the rest of the page shows without them: ${sectorErr.message}`);
     return shapeProof(
-      { audit: (audit as AuditRow | null) ?? null, items: (itemRows ?? []) as unknown as ItemRow[], gaps: (gapRows ?? []) as GapRow[], actions: (actionRows ?? []) as unknown as ActionRow[], sectors: (sectorRows ?? []) as unknown as SectorRow[] },
+      { audit: (audit as AuditRow | null) ?? null, items: (itemRows ?? []) as unknown as ItemRow[], gaps: (gapRows ?? []) as GapRow[], actions: (actionRows ?? []) as unknown as ActionRow[], sectors: sectorErr ? [] : ((sectorRows ?? []) as unknown as SectorRow[]) },
       staff,
     );
   } catch {

@@ -105,7 +105,8 @@ export async function proofEdit(clientId: string, by: string, b: Record<string, 
       if (e0 || !row) return { ok: false, message: e0?.message ?? "sector not found" };
       const sector = row as unknown as SectorRow;
       if (sectorAccepted(sector)) return { ok: false, message: "already accepted" };
-      const { data: cd } = await db.from("client_domains").select("business_type").eq("id", clientId).maybeSingle();
+      const { data: cd, error: eCd } = await db.from("client_domains").select("business_type").eq("id", clientId).maybeSingle();
+      if (eCd) return { ok: false, message: eCd.message };
       const month = nextMonthStart(new Date().toISOString().slice(0, 10));
       const { count, error: e1 } = await db.from("proof_actions").select("id", { count: "exact", head: true }).eq("client_domain_id", clientId).eq("month", month).is("archived_at", null);
       if (e1) return { ok: false, message: e1.message };

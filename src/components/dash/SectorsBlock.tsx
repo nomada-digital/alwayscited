@@ -51,11 +51,11 @@ function Sector({ r, a, items, slug, base, staff, tierCited }: { r: SectorRow; a
         {sectorAccepted(r) ? <span className="pill good" data-sector-planned>{w.planned}{month ? ` for ${monthName(month)}` : ""}</span> : null}
       </div>
       <div style={{ fontWeight: 700, marginTop: 6 }}>{r.sector}</div>
-      <div style={{ marginTop: 2 }}>{sectorHeadline(r, a)}</div>
+      {rec !== "say_clearly" ? <div style={{ marginTop: 2 }}>{sectorHeadline(r, a)}</div> : null}
       <ul className="muted" style={{ fontSize: 13.5, margin: "8px 0 0", paddingLeft: 18 }}>
-        <li>{n} {proofWord(n, a)} prove it{strong ? `, ${strong} of them strong` : ""}.</li>
+        <li>{n} {proofWord(n, a)} {n === 1 ? "proves" : "prove"} it{strong ? `, ${strong} of them strong` : ""}.</li>
         <li>{r.claimed && r.claimed_url ? <>Your site already says it: <a href={r.claimed_url} target="_blank" rel="noopener noreferrer">{where(r.claimed_url)}</a></> : "Your site does not say it yet."}</li>
-        {r.search_term ? <li>Best search: &ldquo;{r.search_term}&rdquo;, {volumeLabel(r.volume, r.detail?.market)}.{src ? <span className="faint"> {src}.</span> : null}</li> : null}
+        {r.search_term ? <li>Best search: &ldquo;{r.search_term}&rdquo; &middot; {volumeLabel(r.volume, r.detail?.market)}{src ? <span className="faint"> &middot; {src}</span> : null}</li> : null}
       </ul>
       <p style={{ margin: "8px 0 0", fontSize: 13.5 }} data-sector-plan><b>Linking plan:</b> {linkingPlan(r, a)}</p>
       {found.length ? (

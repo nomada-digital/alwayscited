@@ -55,11 +55,11 @@ test("labels: the recommendation is worded as asked, and the linking plan names 
   assert.equal(w.heading, "Sectors your work proves but your site doesn't say");
   assert.equal(w.label.say_clearly, "Say it more clearly");
   const page = linkingPlan(row(), "b2b");
-  assert.match(page, /^Link the 3 hospices case studies to the new "volunteer management for hospices" page, that page on to your Volunteer management page, and your Volunteer management page back to it\.$/);
+  assert.match(page, /^Link the 3 case studies for hospices to the new "volunteer management for hospices" page, that page on to your Volunteer management page, and your Volunteer management page back to it\.$/);
   const existing = linkingPlan(row({ recommendation: "link_existing", claimed: true }), "b2b");
-  assert.match(existing, /Link the 3 hospices case studies to your hospices page, check that page links on to your Volunteer management page, and that your Volunteer management page links back/);
+  assert.match(existing, /Link the 3 case studies for hospices to your hospices page, check that page links on to your Volunteer management page, and that your Volunteer management page links back/);
   const clearly = linkingPlan(row({ recommendation: "say_clearly" }), "b2b");
-  assert.match(clearly, /Name hospices in your Volunteer management page text and in the titles of the 3 hospices case studies/);
+  assert.match(clearly, /Name hospices in your Volunteer management page text and in the titles of the 3 case studies for hospices/);
   assert.match(w.swap, /genuinely about that sector[^.]*not the service page with the sector name swapped in/);
   assert.match(sectorWording("b2c").swap, /genuinely about that customer type or use/);
 });
@@ -68,7 +68,7 @@ test("B2C: use-case and customer-type wording, stories not case studies", () => 
   const w = sectorWording("b2c");
   assert.match(w.heading, /Customers and uses/);
   assert.equal(w.noun, "use-case page");
-  assert.match(linkingPlan(row({ sector: "first-time buyers", proof_item_ids: ["1"] }), "b2c"), /Link the 1 first-time buyers story to the new/);
+  assert.match(linkingPlan(row({ sector: "first-time buyers", proof_item_ids: ["1"] }), "b2c"), /Link the 1 story for first-time buyers to the new/);
   assert.equal(sectorSummary([row()], "b2c"), "1 use-case page your reviews and stories could support");
 });
 
@@ -98,7 +98,7 @@ test("accepting a suggestion makes a planned action for next month; the title fi
   const a = sectorAction(row(), "b2b");
   assert.equal(a.title, 'Write a "volunteer management for hospices" page');
   assert.ok(a.title.length >= 3 && a.title.length <= 200 && a.detail.length <= 1000);
-  assert.match(a.detail, /Link the 3 hospices case studies/);
+  assert.match(a.detail, /Link the 3 case studies for hospices/);
   assert.match(a.detail, /genuinely about that sector/, "a new page carries the not-a-word-swap note");
   assert.doesNotMatch(sectorAction(row({ recommendation: "say_clearly" }), "b2b").detail, /word-swap|swapped/);
   assert.equal(sectorAccepted(row()), false);
@@ -127,6 +127,12 @@ test("census: the fifth block is on the proof page under the proof section, and 
   const card = read("src/components/dash/OnSiteCard.tsx");
   assert.match(card, /sectorSummary\(view\.sectors, a\)/);
   assert.match(read("src/components/dash/ProofSection.tsx"), /Part of your <TierName tier="cited" \/> plan · On-site work/, "the badge is unchanged");
+});
+
+test("copy reads right at one: 'proves', and no plural sector beside a singular count", () => {
+  const block = read("src/components/dash/SectorsBlock.tsx");
+  assert.match(block, /n === 1 \? "proves" : "prove"/);
+  assert.match(linkingPlan(row({ sector: "academies", proof_item_ids: ["1"] }), "b2b"), /the 1 case study for academies/);
 });
 
 test("census: the agency controls sit behind staff, and the customer view never gets them", () => {

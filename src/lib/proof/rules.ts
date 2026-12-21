@@ -287,9 +287,9 @@ export function linkingPlan(r: Pick<SectorRow, "recommendation" | "override" | "
   const what = proofWord(n, a);
   const svc = r.detail?.service?.trim() || "service";
   switch (finalRecommendation(r)) {
-    case "new_page": return `Link the ${n} ${r.sector} ${what} to the new "${r.search_term ?? r.sector}" page, that page on to your ${svc} page, and your ${svc} page back to it.`;
-    case "link_existing": return `Link the ${n} ${r.sector} ${what} to your ${r.sector} page, check that page links on to your ${svc} page, and that your ${svc} page links back.`;
-    default: return `Name ${r.sector} in your ${svc} page text and in the titles of the ${n} ${r.sector} ${what}, so the page says what the work already shows.`;
+    case "new_page": return `Link the ${n} ${what} for ${r.sector} to the new "${r.search_term ?? r.sector}" page, that page on to your ${svc} page, and your ${svc} page back to it.`;
+    case "link_existing": return `Link the ${n} ${what} for ${r.sector} to your ${r.sector} page, check that page links on to your ${svc} page, and that your ${svc} page links back.`;
+    default: return `Name ${r.sector} in your ${svc} page text and in the titles of the ${n} ${what} for ${r.sector}, so the page says what the work already shows.`;
   }
 }
 
