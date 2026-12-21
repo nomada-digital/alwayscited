@@ -27,6 +27,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { MARKETS } from "../../src/lib/scan/domain.ts";
 import { keywordForm, keywordVolumeRequest, keywordVolumes } from "../../src/lib/scan/dataforseo-request.ts";
+import { phraseLadder, pickFromLadder, storedChoice, type Rung } from "../../src/lib/proof/sector-phrases.ts";
 import { type ItemRow, SECTOR_MIN_PROOF, SECTOR_STRONG_PROOF, isStrong, sectorRecommendation, volumeLabel } from "../../src/lib/proof/rules.ts";
 
 const REF = "bhvjmlrekrwlrabpysja";
@@ -163,16 +164,16 @@ console.log(`  ${labelled.length} of ${items.length} pieces of proof name a ${b2
 const services = gaps.filter((g) => g.kind === "service").map((g) => g.label);
 const labelCounts = new Map<string, string[]>();
 for (const l of labelled) labelCounts.set(l.label, [...(labelCounts.get(l.label) ?? []), l.id]);
-type Group = { umbrella?: boolean; sector: string; aliases: string[]; labels: string[]; service: string | null; candidates: string[] };
-const SYS_GROUP = `You group sector labels for a business and choose the searches a buyer would type. Return JSON only: {"sectors":[{"umbrella":boolean (true only when this sector is simply who the business sells to overall, so its whole site already says it, for example "charities" for a charity volunteer software company),"sector":string (the canonical short lower-case plural name, as a buyer searches it),"aliases":string[] (other names for the same sector, max 6, each at least 4 characters: abbreviations buyers use, the short core name with generic words dropped such as "animal welfare" for "animal welfare charities", and the broader parent sector a page for the parent would naturally cover, such as "hospices" for "children's hospices"),"labels":string[] (the input labels this sector merges, copied exactly),"service":string|null (ONE entry copied exactly from the SERVICE LIST: the service the proof for that sector is about, judged from proof_services and the wording of the examples (for example "was recruited" or "found us a" means a recruitment service; "built our site" a web service), not the entry that merely shares a word with the sector; null if none fits),"candidates":string[] (6 to 8 search phrases a buyer would type that combine the service and the sector, lower case: the first three in the form "<service> for <sector>", the rest in other natural orders such as "<sector> <service>"; vary the sector wording (full name, abbreviation) and use the service's plain head term or the business's main product category, dropping sector words already in the service name)}]}.
-Rules: merge labels that mean the same thing; keep sectors that are genuinely different apart (for example multi academy trusts and local authority maintained schools are different sectors). Every label goes in exactly one sector. Never invent a sector with no label behind it. Every candidate must be in the form "<service words> for <sector words>".`;
+type Group = { umbrella?: boolean; sector: string; aliases: string[]; labels: string[]; service: string | null; sector_terms: string[]; service_terms: string[]; nouns: string[]; ladder: Rung[] };
+const SYS_GROUP = `You group sector labels for a business and choose the searches a buyer would type. Return JSON only: {"sectors":[{"umbrella":boolean (true only when this sector is simply who the business sells to overall, so its whole site already says it, for example "charities" for a charity volunteer software company),"sector":string (the canonical short lower-case plural name, as a buyer searches it),"aliases":string[] (other names for the same sector, max 6, each at least 4 characters: abbreviations buyers use, the short core name with generic words dropped such as "animal welfare" for "animal welfare charities", and the broader parent sector a page for the parent would naturally cover, such as "hospices" for "children's hospices"),"labels":string[] (the input labels this sector merges, copied exactly),"service":string|null (ONE entry copied exactly from the SERVICE LIST: the service the proof for that sector is about, judged from proof_services and the wording of the examples (for example "was recruited" or "found us a" means a recruitment service; "built our site" a web service), not the entry that merely shares a word with the sector; null if none fits),"sector_terms":string[] (1 to 3 short ways a buyer says the sector, shortest first, 1-2 words each: the core name with generic words dropped, such as "saas" for "saas companies", then the full name),"service_terms":string[] (2 or 3 short ways a buyer says the service, the likeliest search first, 1-2 words each: the head term such as "ppc" or "recruitment", then a plain form such as "ppc agency" or "ppc management"; no sector words in them),"nouns":string[] (1 or 2 plain names for what the business is, the likeliest search first, 1-2 words: "agency", "marketing agency", "software"; no sector words)}]}.
+Rules: merge labels that mean the same thing; keep sectors that are genuinely different apart (for example multi academy trusts and local authority maintained schools are different sectors). Every label goes in exactly one sector. Never invent a sector with no label behind it. Every service term and noun must name what the business actually sells, using its own product or service word (for example "volunteer management", "volunteer software", "recruitment agency", "ppc"), never a bare generic word that would match any software or any activity ("software", "onboarding", "scheduling", "platform", "solutions" alone). Keep every term short: buyers search in 2 or 3 words. Never write a full search phrase, only the parts; the phrases are built from them.`;
 let groups: Group[] = [];
 try {
   const g = (await ask(SYS_GROUP, `BUSINESS: ${cd.brand_name ?? domain} (${domain}), ${b2c ? "sells to consumers" : "sells to businesses"}\nSERVICE LIST: ${JSON.stringify(services)}\nLABELS (with what the proof for each is about): ${JSON.stringify([...labelCounts].map(([l, ids]) => ({ label: l, items: ids.length, proof_services: [...new Set(ids.flatMap((id) => (byId.get(id)?.services ?? []).filter((x) => !sectorLabels.has(x))))], examples: ids.slice(0, 3).map((id) => own(byId.get(id)!).slice(0, 170)) })))}`)) as { sectors: Group[] };
   groups = (g.sectors ?? []).filter((x) => !bad(x.sector)).slice(0, 16);
 } catch (e) { throw new Error(`grouping failed: ${(e as Error).message}`); }
 const known = new Set([...labelCounts.keys()]);
-for (const g of groups) { g.labels = (g.labels ?? []).filter((l) => known.has(l)); g.aliases = [...new Set([g.sector, ...(g.aliases ?? [])].map((a) => a.toLowerCase().trim()).filter((a) => a.length >= 4))]; g.service = g.service && services.includes(g.service) ? g.service : null; g.candidates = (g.candidates ?? []).filter((c) => c.trim().split(/\s+/).length >= 3).slice(0, 8); }
+for (const g of groups) { g.labels = (g.labels ?? []).filter((l) => known.has(l)); g.aliases = [...new Set([g.sector, ...(g.aliases ?? [])].map((a) => a.toLowerCase().trim()).filter((a) => a.length >= 4))]; g.service = g.service && services.includes(g.service) ? g.service : null; g.sector_terms = g.sector_terms ?? []; g.service_terms = g.service_terms ?? []; g.nouns = g.nouns ?? []; g.ladder = phraseLadder({ sectors: [...g.sector_terms, g.sector], services: g.service_terms, nouns: g.nouns }); }
 const dropped = groups.filter((g) => g.umbrella).map((g) => g.sector);
 if (dropped.length) console.log(`  left out as the whole market, not a sector: ${dropped.join("; ")}`);
 const placed = groups.filter((g) => g.labels.length && !g.umbrella);
@@ -180,7 +181,7 @@ console.log(`  ${placed.length} sectors: ${placed.map((g) => g.sector).join("; "
 
 // ---------- 3. volumes: the app's own keyword volume source, one task ----------
 const dfs = process.env.DFS;
-const allTerms = [...new Set(placed.flatMap((g) => g.candidates.map(keywordForm)))];
+const allTerms = [...new Set(placed.flatMap((g) => g.ladder.map((r) => keywordForm(r.phrase))))];
 const volumes = new Map<string, number | null>();
 let cost = 0;
 if (allTerms.length) {
@@ -247,21 +248,22 @@ const rows = placed.map((g, k) => {
   const ids = [...new Set(g.labels.flatMap((l) => labelCounts.get(l) ?? []))];
   const its = ids.map((id) => byId.get(id)!).filter(Boolean);
   const strong = its.filter(isStrong).length;
-  const scored = g.candidates.map((c) => ({ term: c, volume: volumes.get(keywordForm(c)) ?? null }));
-  const best = scored.reduce<{ term: string; volume: number | null } | null>((b, c) => (!b || (c.volume ?? -1) > (b.volume ?? -1) ? c : b), null);
+  // The shortest phrasing with real volume wins (src/lib/proof/sector-phrases.ts); nothing tried is thrown away.
+  const picked = pickFromLadder(g.ladder, volumes);
+  const best = storedChoice(picked);
   const claim = claims[k] ?? null;
   const recommendation = sectorRecommendation({ proofCount: ids.length, claimed: !!claim, volume: best?.volume ?? null });
   const svcUrl = g.service ? gaps.find((x) => x.label === g.service)?.sold_on_url ?? null : null;
   return {
     sector: g.sector, proof_item_ids: ids, strong, claimed: !!claim, claimed_url: claim?.url ?? null, search_term: best?.term ?? null, volume: best?.volume ?? null,
-    volume_source: best ? VOLUME_SOURCE : null, recommendation, scored,
-    detail: { service: g.service, service_url: svcUrl, market, claimed_kind: claim?.kind ?? null, claimed_evidence: claim?.evidence ?? null },
+    volume_source: picked.tried.length ? VOLUME_SOURCE : null, recommendation, scored: picked.tried,
+    detail: { phrase_ladder: picked.tried.map((t) => ({ phrase: t.phrase, volume: t.volume })), chosen_phrase: picked.chosen?.phrase ?? null, service: g.service, service_url: svcUrl, market, claimed_kind: claim?.kind ?? null, claimed_evidence: claim?.evidence ?? null },
     basis: labelled.filter((l) => ids.includes(l.id)).map((l) => l.basis).slice(0, 4),
   };
 }).sort((a, b) => b.proof_item_ids.length - a.proof_item_ids.length);
 
 console.log(`\n  rule: new page needs >= ${SECTOR_MIN_PROOF} pieces of proof and volume > 0 (${SECTOR_STRONG_PROOF}+ is a strong case); a claim means link to it. Volume read cost $${cost.toFixed(4)}.`);
-for (const r of rows) console.log(`  - ${r.sector}: ${r.proof_item_ids.length} proof (${r.strong} strong) | claimed: ${r.claimed ? `${r.detail.claimed_kind} ${r.claimed_url}` : "no"} | ${r.search_term ?? "-"}: ${volumeLabel(r.volume)} | ${r.recommendation}`);
+for (const r of rows) console.log(`  - ${r.sector}: ${r.proof_item_ids.length} proof (${r.strong} strong) | claimed: ${r.claimed ? `${r.detail.claimed_kind} ${r.claimed_url}` : "no"} | ${r.search_term ?? "-"}: ${volumeLabel(r.volume)} | ${r.recommendation}\n      tried: ${r.detail.phrase_ladder.map((t) => `${t.phrase} (${t.volume ?? "-"})`).join(", ") || "none"}`);
 writeFileSync(`/tmp/proof-sectors-${slug}.json`, JSON.stringify({ slug, auditId, market, cost, rows }, null, 1));
 
 if (WRITE) store(rows);

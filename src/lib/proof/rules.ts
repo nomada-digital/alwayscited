@@ -197,7 +197,7 @@ export type SectorRow = {
   recommendation: SectorRec;
   override: Record<string, unknown>;
   /** service and service_url: the page the sector page links on to. market: where the volume was read. claimed_kind: what the site already says it with. */
-  detail: { service?: string | null; service_url?: string | null; market?: string | null; claimed_kind?: "sector_page" | "service_page" | null; claimed_evidence?: string | null };
+  detail: { service?: string | null; service_url?: string | null; market?: string | null; claimed_kind?: "sector_page" | "service_page" | null; claimed_evidence?: string | null; phrase_ladder?: { phrase: string; volume: number | null }[]; chosen_phrase?: string | null };
   internal_note?: string | null;
 };
 
