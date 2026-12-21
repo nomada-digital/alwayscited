@@ -12,7 +12,8 @@ const REC_PILL = { new_page: "pill accent", link_existing: "pill good", say_clea
 /**
  * The fifth block of the experience section (Danny, 20 Dec 2026): "Sectors your work proves but your site doesn't say".
  * Per sector (B2C: customer type or use): the proof behind it, whether the site already says it, the best "[service] for
- * [sector]" search with its monthly volume (or "No volume data"), the recommendation by the rule in rules.ts, and the
+ * [sector]" search with its monthly volume (only a phrase that passed the meaning check, sector-meaning.ts; a sector with
+ * none shows its recommendation alone), the recommendation by the rule in rules.ts, and the
  * one-line linking plan. A tracking plan sees it as an opportunity with the plan page's upgrade wording. The agency's
  * accept and notes render only behind `staff`.
  */
@@ -55,7 +56,7 @@ function Sector({ r, a, items, slug, base, staff, tierCited }: { r: SectorRow; a
       <ul className="muted" style={{ fontSize: 13.5, margin: "8px 0 0", paddingLeft: 18 }}>
         <li>{n} {proofWord(n, a)} {n === 1 ? "proves" : "prove"} it{strong ? `, ${strong} of them strong` : ""}.</li>
         <li>{r.claimed && r.claimed_url ? <>Your site already says it: <a href={r.claimed_url} target="_blank" rel="noopener noreferrer">{where(r.claimed_url)}</a></> : "Your site does not say it yet."}</li>
-        {r.search_term ? <li>Best search: &ldquo;{r.search_term}&rdquo; &middot; {volumeLabel(r.volume, r.detail?.market)}{src ? <span className="faint"> &middot; {src}</span> : null}</li> : null}
+        {r.search_term && typeof r.volume === "number" && r.volume > 0 ? <li>Best search: &ldquo;{r.search_term}&rdquo; &middot; {volumeLabel(r.volume, r.detail?.market)}{src ? <span className="faint"> &middot; {src}</span> : null}</li> : null}
       </ul>
       <p style={{ margin: "8px 0 0", fontSize: 13.5 }} data-sector-plan><b>Linking plan:</b> {linkingPlan(r, a)}</p>
       {found.length ? (

@@ -170,7 +170,14 @@ export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { in
     items: dedupeItems(raw.items).map(strip),
     gaps: raw.gaps,
     actions: raw.actions.filter((a) => !a.archived_at).map((a) => { const { archived_at: _a, ...rest } = a; void _a; return strip(rest as ActionRow); }),
-    sectors: latestSectorRun(raw.sectors ?? []).map(strip),
+    // Why a phrase was rejected is for the agency: the customer's copy of a row never carries it.
+    sectors: latestSectorRun(raw.sectors ?? []).map((r) => {
+      const row = strip(r);
+      if (staff || !row.detail?.rejected_phrases) return row;
+      const { rejected_phrases: _r, ...detail } = row.detail;
+      void _r;
+      return { ...row, detail };
+    }),
   };
 }
 
@@ -197,7 +204,7 @@ export type SectorRow = {
   recommendation: SectorRec;
   override: Record<string, unknown>;
   /** service and service_url: the page the sector page links on to. market: where the volume was read. claimed_kind: what the site already says it with. */
-  detail: { service?: string | null; service_url?: string | null; market?: string | null; claimed_kind?: "sector_page" | "service_page" | null; claimed_evidence?: string | null; phrase_ladder?: { phrase: string; volume: number | null }[]; chosen_phrase?: string | null };
+  detail: { service?: string | null; service_url?: string | null; market?: string | null; claimed_kind?: "sector_page" | "service_page" | null; claimed_evidence?: string | null; phrase_ladder?: { phrase: string; volume: number | null }[]; chosen_phrase?: string | null; rejected_phrases?: { phrase: string; volume: number; reason: string }[] };
   internal_note?: string | null;
 };
 

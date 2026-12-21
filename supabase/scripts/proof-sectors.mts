@@ -27,7 +27,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { MARKETS } from "../../src/lib/scan/domain.ts";
 import { keywordForm, keywordVolumeRequest, keywordVolumes } from "../../src/lib/scan/dataforseo-request.ts";
-import { phraseLadder, pickFromLadder, storedChoice, type Rung } from "../../src/lib/proof/sector-phrases.ts";
+import { phraseLadder, type Rung } from "../../src/lib/proof/sector-phrases.ts";
+import { type Judge, type MeaningContext, contentWords, pickMeaningful, storedMeaningful } from "../../src/lib/proof/sector-meaning.ts";
 import { type ItemRow, SECTOR_MIN_PROOF, SECTOR_STRONG_PROOF, isStrong, sectorRecommendation, volumeLabel } from "../../src/lib/proof/rules.ts";
 
 const REF = "bhvjmlrekrwlrabpysja";
@@ -174,6 +175,17 @@ try {
 } catch (e) { throw new Error(`grouping failed: ${(e as Error).message}`); }
 const known = new Set([...labelCounts.keys()]);
 for (const g of groups) { g.labels = (g.labels ?? []).filter((l) => known.has(l)); g.aliases = [...new Set([g.sector, ...(g.aliases ?? [])].map((a) => a.toLowerCase().trim()).filter((a) => a.length >= 4))]; g.service = g.service && services.includes(g.service) ? g.service : null; g.sector_terms = g.sector_terms ?? []; g.service_terms = g.service_terms ?? []; g.nouns = g.nouns ?? []; g.ladder = phraseLadder({ sectors: [...g.sector_terms, g.sector], services: g.service_terms, nouns: g.nouns }); }
+// The service word the client's other sectors use ("recruitment") belongs on every sector's ladder too: a sector's own list can
+// miss the plain head term that buyers type ("family office recruitment"). The two commonest first terms are added to each.
+const headCounts = new Map<string, number>();
+for (const g of groups) { const h = g.service_terms[0]?.toLowerCase().trim(); if (h) headCounts.set(h, (headCounts.get(h) ?? 0) + 1); }
+const heads = [...headCounts].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([h]) => h);
+// And the one word that runs through most of the client's service wording ("recruitment"), when several terms share it.
+const wordCounts = new Map<string, number>();
+for (const t of [...services, ...groups.flatMap((g) => g.service_terms)]) for (const w of new Set(contentWords([t]))) wordCounts.set(w, (wordCounts.get(w) ?? 0) + 1);
+const topWord = [...wordCounts].sort((a, b) => b[1] - a[1])[0];
+if (topWord && topWord[1] >= 3 && !heads.includes(topWord[0])) heads.push(topWord[0]);
+for (const g of groups) { g.service_terms = [...new Set([...g.service_terms, ...heads])]; g.ladder = phraseLadder({ sectors: [...g.sector_terms, g.sector], services: g.service_terms, nouns: g.nouns }); }
 const dropped = groups.filter((g) => g.umbrella).map((g) => g.sector);
 if (dropped.length) console.log(`  left out as the whole market, not a sector: ${dropped.join("; ")}`);
 const placed = groups.filter((g) => g.labels.length && !g.umbrella);
@@ -243,27 +255,51 @@ async function claimFor(g: Group): Promise<Claim | null> {
 }
 const claims = await pool(placed, 3, claimFor);
 
-// ---------- 5. the rule ----------
-const rows = placed.map((g, k) => {
+// ---------- 5. the meaning check, then the rule ----------
+// A phrase with volume is accepted only if it holds a word for the client's real service (its own service pages) and a word
+// for the sector, and the model answers yes to "would someone looking to buy <service> for <sector> search <phrase>?"
+// (src/lib/proof/sector-meaning.ts). A phrase that fails is stored with the reason and the walk moves down the ladder.
+const clientServiceTerms = [...services, ...groups.flatMap((g) => [...g.service_terms])];
+const judgeCache = new Map<string, { yes: boolean; why?: string }>();
+const judge: Judge = async (question, ctx) => {
+  const k = question;
+  if (judgeCache.has(k)) return judgeCache.get(k)!;
+  const r = (await ask(
+    `You judge whether a search phrase fits what a business sells. The business is described below. Answer the question with JSON only: {"answer":"yes"|"no","why":string (one short sentence, at most 25 words)}. Say yes only if a person who wants to BUY or HIRE that service for that sector would genuinely type the phrase to find a supplier of it. Say no if the phrase is about something else (a different trade that shares a word, a job seeker looking for work, a person learning about the field, a different product) even though some of its words fit.`,
+    `BUSINESS: ${ctx.business}\nITS SERVICES: ${JSON.stringify(services)}\n\n${question}`, 1500,
+  )) as { answer?: string; why?: string };
+  const out = { yes: String(r.answer ?? "").trim().toLowerCase().startsWith("y"), why: r.why };
+  judgeCache.set(k, out);
+  return out;
+};
+const rows = [];
+for (const [k, g] of placed.entries()) {
   const ids = [...new Set(g.labels.flatMap((l) => labelCounts.get(l) ?? []))];
   const its = ids.map((id) => byId.get(id)!).filter(Boolean);
   const strong = its.filter(isStrong).length;
-  // The shortest phrasing with real volume wins (src/lib/proof/sector-phrases.ts); nothing tried is thrown away.
-  const picked = pickFromLadder(g.ladder, volumes);
-  const best = storedChoice(picked);
-  const claim = claims[k] ?? null;
-  const recommendation = sectorRecommendation({ proofCount: ids.length, claimed: !!claim, volume: best?.volume ?? null });
-  const svcUrl = g.service ? gaps.find((x) => x.label === g.service)?.sold_on_url ?? null : null;
-  return {
-    sector: g.sector, proof_item_ids: ids, strong, claimed: !!claim, claimed_url: claim?.url ?? null, search_term: best?.term ?? null, volume: best?.volume ?? null,
-    volume_source: picked.tried.length ? VOLUME_SOURCE : null, recommendation, scored: picked.tried,
-    detail: { phrase_ladder: picked.tried.map((t) => ({ phrase: t.phrase, volume: t.volume })), chosen_phrase: picked.chosen?.phrase ?? null, service: g.service, service_url: svcUrl, market, claimed_kind: claim?.kind ?? null, claimed_evidence: claim?.evidence ?? null },
-    basis: labelled.filter((l) => ids.includes(l.id)).map((l) => l.basis).slice(0, 4),
+  const svcLabel = g.service ?? services[0] ?? g.service_terms[0] ?? "the service";
+  const ctxM: MeaningContext = {
+    business: `${cd.brand_name ?? domain} (${domain})`, service: svcLabel, sector: g.sector,
+    serviceWords: contentWords([g.service, ...g.service_terms, ...clientServiceTerms]),
+    sectorWords: contentWords([g.sector, ...g.sector_terms, ...g.aliases]),
   };
-}).sort((a, b) => b.proof_item_ids.length - a.proof_item_ids.length);
+  // The shortest phrasing with real volume that also passes the meaning check wins; nothing tried is thrown away.
+  const picked = await pickMeaningful(g.ladder, volumes, ctxM, judge);
+  const best = storedMeaningful(picked);
+  const claim = claims[k] ?? null;
+  const recommendation = sectorRecommendation({ proofCount: ids.length, claimed: !!claim, volume: best.volume });
+  const svcUrl = g.service ? gaps.find((x) => x.label === g.service)?.sold_on_url ?? null : null;
+  rows.push({
+    sector: g.sector, proof_item_ids: ids, strong, claimed: !!claim, claimed_url: claim?.url ?? null, search_term: best.term, volume: best.volume,
+    volume_source: best.term ? VOLUME_SOURCE : null, recommendation, scored: picked.tried,
+    detail: { phrase_ladder: picked.tried.map((t) => ({ phrase: t.phrase, volume: t.volume })), chosen_phrase: picked.chosen?.phrase ?? null, rejected_phrases: picked.rejected, service: g.service, service_url: svcUrl, market, claimed_kind: claim?.kind ?? null, claimed_evidence: claim?.evidence ?? null },
+    basis: labelled.filter((l) => ids.includes(l.id)).map((l) => l.basis).slice(0, 4),
+  });
+}
+rows.sort((a, b) => b.proof_item_ids.length - a.proof_item_ids.length);
 
 console.log(`\n  rule: new page needs >= ${SECTOR_MIN_PROOF} pieces of proof and volume > 0 (${SECTOR_STRONG_PROOF}+ is a strong case); a claim means link to it. Volume read cost $${cost.toFixed(4)}.`);
-for (const r of rows) console.log(`  - ${r.sector}: ${r.proof_item_ids.length} proof (${r.strong} strong) | claimed: ${r.claimed ? `${r.detail.claimed_kind} ${r.claimed_url}` : "no"} | ${r.search_term ?? "-"}: ${volumeLabel(r.volume)} | ${r.recommendation}\n      tried: ${r.detail.phrase_ladder.map((t) => `${t.phrase} (${t.volume ?? "-"})`).join(", ") || "none"}`);
+for (const r of rows) console.log(`  - ${r.sector}: ${r.proof_item_ids.length} proof (${r.strong} strong) | claimed: ${r.claimed ? `${r.detail.claimed_kind} ${r.claimed_url}` : "no"} | ${r.search_term ?? "none found"}: ${r.search_term ? volumeLabel(r.volume) : "-"} | ${r.recommendation}\n      tried: ${r.detail.phrase_ladder.map((t) => `${t.phrase} (${t.volume ?? "-"})`).join(", ") || "none"}${r.detail.rejected_phrases.length ? `\n      rejected: ${r.detail.rejected_phrases.map((x) => `${x.phrase} (${x.volume}): ${x.reason}`).join(" | ")}` : ""}`);
 writeFileSync(`/tmp/proof-sectors-${slug}.json`, JSON.stringify({ slug, auditId, market, cost, rows }, null, 1));
 
 if (WRITE) store(rows);

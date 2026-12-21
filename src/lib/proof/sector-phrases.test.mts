@@ -116,8 +116,7 @@ test("census: the audit script uses the ladder, stores what it tried, and still 
   const raw = read("supabase/scripts/proof-sectors.mts");
   const script = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   assert.match(script, /phraseLadder\(/);
-  assert.match(script, /pickFromLadder\(/);
-  assert.match(script, /storedChoice\(/);
+  assert.match(script, /pickMeaningful\(/, "the pick is the checked one (sector-meaning.ts), which walks this ladder");
   assert.match(script, /phrase_ladder/, "the phrases tried are stored in detail");
   assert.match(script, /chosen_phrase/, "the chosen phrase is stored in detail");
   assert.doesNotMatch(script, /\bupdate proof_|\bdelete from\b|\btruncate\b|\.delete\(/i);
