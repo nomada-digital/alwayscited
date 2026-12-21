@@ -2,9 +2,10 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-import { type ActionRow, type Audience, type AuditRow, type GapRow, type ItemRow, type ProofView, audienceOf, shapeProof } from "./rules";
+import { type ActionRow, type Audience, type AuditRow, type GapRow, type ItemRow, type ProofView, type SectorRow, audienceOf, shapeProof } from "./rules";
 
 const ITEM_COLS = "id, audit_id, kind, title, quote, person, role, organisation, url, own_page, problem_first, has_numbers, named_quote, linked_from_service, linked_from, services, evidence, override";
+const SECTOR_COLS = "id, audit_id, run_at, sector, proof_item_ids, claimed, claimed_url, search_term, volume, volume_source, recommendation, override, detail";
 const ACTION_COLS = "id, month, title, detail, status, needs_client, brief_id, archived_at";
 
 /**
@@ -15,18 +16,20 @@ const ACTION_COLS = "id, month, title, detail, status, needs_client, brief_id, a
  */
 export async function readProof(clientId: string, staff: boolean): Promise<ProofView> {
   const db = supabaseAdmin();
-  const empty: ProofView = { audit: null, items: [], gaps: [], actions: [] };
+  const empty: ProofView = { audit: null, items: [], gaps: [], actions: [], sectors: [] };
   try {
     const { data: audit, error } = await db.from("proof_audits").select("id, run_at, source, pages_read").eq("client_domain_id", clientId).order("run_at", { ascending: false }).limit(1).maybeSingle();
     if (error) return empty;
-    const [{ data: itemRows, error: itemErr }, { data: gapRows, error: gapErr }, { data: actionRows, error: actionErr }] = await Promise.all([
+    const [{ data: itemRows, error: itemErr }, { data: gapRows, error: gapErr }, { data: actionRows, error: actionErr }, { data: sectorRows }] = await Promise.all([
       audit ? db.from("proof_items").select(staff ? `${ITEM_COLS}, internal_note` : ITEM_COLS).eq("audit_id", (audit as AuditRow).id).order("kind").order("title") : Promise.resolve({ data: [], error: null }),
       audit ? db.from("proof_gaps").select("id, label, kind, proof_count, sold_on_url").eq("audit_id", (audit as AuditRow).id) : Promise.resolve({ data: [], error: null }),
       db.from("proof_actions").select(staff ? `${ACTION_COLS}, internal_note` : ACTION_COLS).eq("client_domain_id", clientId).is("archived_at", null).order("month", { ascending: false }).order("created_at"),
+      // The sector rows are an add-on to the section: a read that fails (table missing, say) leaves the rest of the page intact.
+      audit ? db.from("proof_sectors").select(staff ? `${SECTOR_COLS}, internal_note` : SECTOR_COLS).eq("audit_id", (audit as AuditRow).id).order("run_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
     ]);
     if (itemErr || gapErr || actionErr) return empty;
     return shapeProof(
-      { audit: (audit as AuditRow | null) ?? null, items: (itemRows ?? []) as unknown as ItemRow[], gaps: (gapRows ?? []) as GapRow[], actions: (actionRows ?? []) as unknown as ActionRow[] },
+      { audit: (audit as AuditRow | null) ?? null, items: (itemRows ?? []) as unknown as ItemRow[], gaps: (gapRows ?? []) as GapRow[], actions: (actionRows ?? []) as unknown as ActionRow[], sectors: (sectorRows ?? []) as unknown as SectorRow[] },
       staff,
     );
   } catch {

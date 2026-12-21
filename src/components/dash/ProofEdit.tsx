@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PROOF_LIMITS } from "@/config/contact";
-import { CHECKS, type ActionRow, type Check, type ItemRow, STATUS_LABEL, corrected, effective, ownPage, wording, type Audience } from "@/lib/proof/rules";
+import { CHECKS, type ActionRow, type Check, type ItemRow, type SectorRow, type SectorRec, STATUS_LABEL, corrected, effective, ownPage, sectorAccepted, wording, type Audience } from "@/lib/proof/rules";
 
 /**
  * The agency's edit controls for the proof section. Rendered only on the hub's view-as page (the server decides: the
@@ -83,6 +83,40 @@ export function ActionEdit({ action, slug, base, defaultMonth }: { action: Actio
           {action ? <button className="btn sm" onClick={() => send({ op: "action_archive", id: action.id })}>Archive</button> : null}
           <span className="faint" style={{ fontSize: 12 }}>{msg}</span>
         </div>
+      </div>
+    </details>
+  );
+}
+
+/** The agency's controls on one sector suggestion: accept it (a planned action for next month), correct the recommendation, keep a note. */
+export function SectorEdit({ row, slug, base, canAccept }: { row: SectorRow; slug: string; base: string; canAccept: boolean }) {
+  const { send, msg } = useSend(slug, base);
+  const [note, setNote] = useState(row.internal_note ?? "");
+  const fixed = row.override?.recommendation as SectorRec | undefined;
+  return (
+    <details style={{ marginTop: 8 }} data-agency-only>
+      <summary style={{ cursor: "pointer", fontSize: 12.5 }}>Agency: accept, correct or add a note</summary>
+      <div style={{ display: "grid", gap: 6, margin: "8px 0", maxWidth: 560 }}>
+        <div>
+          {sectorAccepted(row)
+            ? <span className="pill good">Accepted: a planned action exists for next month</span>
+            : canAccept
+              ? <button className="btn sm primary" onClick={() => send({ op: "sector_accept", id: row.id })}>Accept: plan it for next month</button>
+              : <span className="faint" style={{ fontSize: 12.5 }}>The customer is on a tracking plan, so there is no plan to add an action to.</span>}
+        </div>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, flexWrap: "wrap" }}>
+          <span style={{ minWidth: 200 }}>Recommendation</span>
+          <select value={fixed ?? "auto"} onChange={(e) => send({ op: "sector_rec", id: row.id, value: e.target.value === "auto" ? null : e.target.value })}>
+            <option value="auto">Auto ({row.recommendation.replace("_", " ")})</option>
+            <option value="new_page">Add a page</option>
+            <option value="say_clearly">Say it more clearly</option>
+            <option value="link_existing">Link to the existing page</option>
+          </select>
+        </label>
+        <label style={{ fontSize: 13 }}>Internal note (never shown to the customer)
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={PROOF_LIMITS.note} style={{ display: "block", width: "100%", marginTop: 4 }} />
+        </label>
+        <div><button className="btn sm" onClick={() => send({ op: "sector_note", id: row.id, note })}>Save note</button> <span className="faint" style={{ fontSize: 12 }}>{msg}</span></div>
       </div>
     </details>
   );

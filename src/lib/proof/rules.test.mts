@@ -88,7 +88,7 @@ test("client-safe: internal notes are removed from the rows for everyone but sta
 });
 
 test("the Overview card's figures carry a strength and the zero-proof count", () => {
-  const view = { audit: { id: "a", run_at: "", source: "auto" as const, pages_read: 1 }, items: [item()], gaps: [{ id: "g", label: "X", kind: "service" as const, proof_count: 0, sold_on_url: null }], actions: [] };
+  const view = { audit: { id: "a", run_at: "", source: "auto" as const, pages_read: 1 }, items: [item()], gaps: [{ id: "g", label: "X", kind: "service" as const, proof_count: 0, sold_on_url: null }], actions: [], sectors: [] };
   const s = summary(view, "b2b");
   assert.equal(s.zero, 1);
   assert.equal(s.label, "Big gaps");
@@ -98,7 +98,8 @@ test("the Overview card's figures carry a strength and the zero-proof count", ()
 // ---- source censuses: the surfaces hold to the rules ----
 test("census: internal_note is selected only for staff, and only the view-as page asks for staff", () => {
   const data = code("src/lib/proof/proof-data.ts");
-  assert.equal([...data.matchAll(/internal_note/g)].length, 2, "internal_note appears only in the two staff-only selects");
+  assert.equal([...data.matchAll(/internal_note/g)].length, 3, "internal_note appears only in the three staff-only selects (items, actions, sectors; sectors added 20 Dec 2026)");
+  assert.match(data, /staff \? `\$\{SECTOR_COLS\}, internal_note` : SECTOR_COLS/);
   assert.match(data, /staff \? `\$\{ITEM_COLS\}, internal_note` : ITEM_COLS/);
   assert.match(data, /staff \? `\$\{ACTION_COLS\}, internal_note` : ACTION_COLS/);
   const page = read("src/app/dashboards/[client]/proof/page.tsx");
@@ -137,7 +138,7 @@ test("census: the badge, the explainer and the tracked-tier line are on the page
 });
 
 test("census: no vendor names, placement costs or em-dashes in the section's copy or its migration", () => {
-  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/components/dash/OnSiteCard.tsx", "src/lib/proof/rules.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
+  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/components/dash/OnSiteCard.tsx", "src/components/dash/SectorsBlock.tsx", "src/lib/proof/rules.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
     const src = code(f).replace(/export const NOT_FOR_CUSTOMERS.*\n/, "");
     assert.ok(!NOT_FOR_CUSTOMERS.test(src), `${f} names a vendor or a cost`);
     assert.ok(!src.includes("\u2014"), `${f} has an em-dash`);

@@ -19,7 +19,7 @@ export default async function Proof({ params }: { params: Promise<{ client: stri
   const { client: slug } = await params;
   const { ws, raw, base, viewAs } = await pageData(slug);
   const staff = !!viewAs;
-  const view = isSampleClient(raw.client.id) ? { audit: null, items: [], gaps: [], actions: [] } : await readProof(raw.client.id, staff);
+  const view = isSampleClient(raw.client.id) ? { audit: null, items: [], gaps: [], actions: [], sectors: [] } : await readProof(raw.client.id, staff);
   const a = isSampleClient(raw.client.id) ? "b2b" : await readAudience(raw.client.id);
   return (
     <>

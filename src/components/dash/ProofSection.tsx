@@ -7,6 +7,7 @@ import { CHECKS, type Audience, type ItemRow, type ProofView, STATUS_LABEL, chec
 import CopyBrief from "./CopyBrief";
 import { fullDay } from "./Figures";
 import { ActionEdit, ItemEdit } from "./ProofEdit";
+import SectorsBlock from "./SectorsBlock";
 
 const monthName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const where = (u: string) => { try { const x = new URL(u); return `${x.host.replace(/^www\./, "")}${x.pathname === "/" ? "" : x.pathname}`; } catch { return u; } };
@@ -132,6 +133,8 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
         ) : <p className="muted" style={{ margin: "10px 0 0" }}>We could not list your services and sectors from the pages we read.</p>}
         {zero.length ? <p className="muted" style={{ fontSize: 13, margin: "10px 0 0" }}>{zero.length} of {gaps.length} have no proof at all.</p> : null}
       </section>
+
+      <SectorsBlock view={view} a={a} slug={slug} base={base} staff={staff} tierCited={tierCited} />
 
       <section className="dash-card" id="doing" aria-label="What we are doing about it this month" style={{ marginTop: 16 }}>
         <h2>What we&rsquo;re doing about it this month</h2>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import TierName from "@/components/TierName";
-import { type Audience, type ProofView, LEVEL_LABEL, STATUS_LABEL, checkTotals, summary, wording, CHECKS } from "@/lib/proof/rules";
+import { type Audience, type ProofView, LEVEL_LABEL, STATUS_LABEL, checkTotals, sectorSummary, summary, wording, CHECKS } from "@/lib/proof/rules";
 
 import { PlanBadge } from "./ProofSection";
 
@@ -22,6 +22,7 @@ export default function OnSiteCard({ view, a, paid, today, proofHref, plansHref 
   const totals = checkTotals(view.items);
   const thisMonth = `${today.slice(0, 7)}-01`;
   const actions = view.actions.filter((x) => x.month === thisMonth);
+  const sectorLine = sectorSummary(view.sectors, a);
   const shown = actions.length ? actions : view.actions.filter((x) => x.month === view.actions[0]?.month);
   return (
     <section className="dash-card" id="on-site" aria-label="On-site opportunity" data-on-site-card>
@@ -38,6 +39,7 @@ export default function OnSiteCard({ view, a, paid, today, proofHref, plansHref 
         <span className={PILL[s.level]}>{LEVEL_LABEL[s.level]}</span>
       </p>
       {s.strength ? <p className="muted" style={{ margin: "6px 0 0", fontSize: 13.5 }}>Working: {s.strength}</p> : null}
+      {sectorLine ? <p style={{ margin: "6px 0 0", fontSize: 13.5 }} data-on-site-sectors><Link href={`${proofHref}#sectors`}>{sectorLine}</Link></p> : null}
       {s.total ? (
         <div className="dash-grid k4" style={{ marginTop: 12, gap: 10 }}>
           {CHECKS.map((c) => (

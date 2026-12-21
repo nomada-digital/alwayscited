@@ -152,13 +152,13 @@ export function dedupeItems<T extends Pick<ItemRow, Check | "override" | "own_pa
 export const ROLE_COUNTS_AS_NAMED = ["mortalentboutique-com"] as const;
 export const roleIsNamed = (slug: string) => (ROLE_COUNTS_AS_NAMED as readonly string[]).includes(slug);
 
-export type ProofView = { audit: AuditRow | null; items: ItemRow[]; gaps: GapRow[]; actions: ActionRow[] };
+export type ProofView = { audit: AuditRow | null; items: ItemRow[]; gaps: GapRow[]; actions: ActionRow[]; sectors: SectorRow[] };
 
 /**
  * The client-safe shape. Staff (the hub's view-as) keep internal_note; every other reader - the customer, a demo link -
  * gets none, and the notes are removed here from the rows themselves, not hidden by the page. Archived actions never show.
  */
-export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { internal_note?: string | null })[]; gaps: GapRow[]; actions: (ActionRow & { archived_at?: string | null })[] }, staff: boolean): ProofView {
+export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { internal_note?: string | null })[]; gaps: GapRow[]; actions: (ActionRow & { archived_at?: string | null })[]; sectors?: SectorRow[] }, staff: boolean): ProofView {
   const strip = <T extends { internal_note?: string | null }>(r: T): T => {
     if (staff) return r;
     const { internal_note: _drop, ...rest } = r;
@@ -170,7 +170,155 @@ export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { in
     items: dedupeItems(raw.items).map(strip),
     gaps: raw.gaps,
     actions: raw.actions.filter((a) => !a.archived_at).map((a) => { const { archived_at: _a, ...rest } = a; void _a; return strip(rest as ActionRow); }),
+    sectors: latestSectorRun(raw.sectors ?? []).map(strip),
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// "Sectors your work proves but your site doesn't say" (Danny, 20 Dec 2026): the fifth block. Case studies often prove
+// experience in a sector without the site saying so. Where it is worth it, a "[service] for [sector]" page ranks for that
+// search, showcases the case studies, and gives an internal link path case study -> sector page -> service page. The rule,
+// the labels and the data shape here are copied by the hub for shared clients: change them in both or in neither.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type SectorRec = "new_page" | "say_clearly" | "link_existing";
+export type SectorRow = {
+  id: string;
+  audit_id: string;
+  run_at: string;
+  sector: string;
+  proof_item_ids: string[];
+  claimed: boolean;
+  claimed_url: string | null;
+  search_term: string | null;
+  /** Monthly Google searches in the customer's market. Null is "no volume data", never zero. */
+  volume: number | null;
+  volume_source: string | null;
+  recommendation: SectorRec;
+  override: Record<string, unknown>;
+  /** service and service_url: the page the sector page links on to. market: where the volume was read. claimed_kind: what the site already says it with. */
+  detail: { service?: string | null; service_url?: string | null; market?: string | null; claimed_kind?: "sector_page" | "service_page" | null; claimed_evidence?: string | null };
+  internal_note?: string | null;
+};
+
+/** A new page needs at least two pieces of proof for the sector; three or more passing most checks is a strong case. */
+export const SECTOR_MIN_PROOF = 2;
+export const SECTOR_STRONG_PROOF = 3;
+/** A piece of proof is strong for this purpose when at least three of the four checks pass. */
+export const STRONG_MIN_CHECKS = 3;
+export const isStrong = (item: Pick<ItemRow, Check | "override">): boolean => passCount(item) >= STRONG_MIN_CHECKS;
+
+/**
+ * The rule. Exists already (the site has a page for the sector, or a service page that says "for <sector>") -> link the
+ * proof to it. Otherwise a new page only with at least two pieces of proof AND a search volume above zero; anything else
+ * is "say it more clearly". No volume figure is never enough: unmeasured is not demand.
+ */
+export function sectorRecommendation(x: { proofCount: number; claimed: boolean; volume: number | null }): SectorRec {
+  if (x.claimed) return "link_existing";
+  if (x.proofCount >= SECTOR_MIN_PROOF && typeof x.volume === "number" && x.volume > 0) return "new_page";
+  return "say_clearly";
+}
+/** The agency's correction wins; the audit's own value stays in the row. */
+export const finalRecommendation = (r: Pick<SectorRow, "recommendation" | "override">): SectorRec => {
+  const o = r.override?.recommendation;
+  return o === "new_page" || o === "say_clearly" || o === "link_existing" ? o : r.recommendation;
+};
+export const sectorAccepted = (r: Pick<SectorRow, "override">): boolean => typeof r.override?.action_id === "string";
+
+/** Audits are appended, never rewritten: the rows of the newest run for the audit show, older runs stay in the table. */
+export function latestSectorRun<T extends { run_at: string; audit_id: string }>(rows: T[]): T[] {
+  const newest = new Map<string, string>();
+  for (const r of rows) if (!newest.has(r.audit_id) || r.run_at > newest.get(r.audit_id)!) newest.set(r.audit_id, r.run_at);
+  return rows.filter((r) => newest.get(r.audit_id) === r.run_at);
+}
+
+const REC_ORDER: Record<SectorRec, number> = { new_page: 0, link_existing: 1, say_clearly: 2 };
+/** New pages first, then the ones to link, then the ones to say more clearly; the biggest search first within each. */
+export const sortSectors = <T extends Pick<SectorRow, "recommendation" | "override" | "volume" | "sector">>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => REC_ORDER[finalRecommendation(a)] - REC_ORDER[finalRecommendation(b)] || (b.volume ?? -1) - (a.volume ?? -1) || a.sector.localeCompare(b.sector));
+
+export function sectorWording(a: Audience) {
+  const b2c = a === "b2c";
+  return {
+    heading: b2c ? "Customers and uses your stories prove but your site doesn't say" : "Sectors your work proves but your site doesn't say",
+    intro: b2c
+      ? "Your reviews and customer stories show who you have helped and what for, without your pages saying it. Where people search for it, a page for that customer type or use can rank, show the stories and send people on to the page that sells."
+      : "Your case studies show the sectors you have worked in, without your pages saying it. Where people search for it, a page for that sector can rank, show the case studies and send people on to the service page that sells.",
+    noun: b2c ? "use-case page" : "sector page",
+    nounMany: b2c ? "use-case pages" : "sector pages",
+    swap: b2c
+      ? "Each page has to be genuinely about that customer type or use: their own questions, language and stories, not the service page with a few words swapped."
+      : "Each page has to be genuinely about that sector: its own problems, language and proof, not the service page with the sector name swapped in.",
+    label: { new_page: "Add a page", say_clearly: "Say it more clearly", link_existing: "Link to your existing page" } as Record<SectorRec, string>,
+    empty: b2c ? "We did not find a customer type or use that your stories prove and your site leaves unsaid." : "We did not find a sector your case studies prove and your site leaves unsaid.",
+    strong: "Strong case",
+    worth: "Worth a page",
+    planned: "Planned",
+  };
+}
+
+export const volumeLabel = (v: number | null, market?: string | null): string =>
+  typeof v === "number" ? `${v.toLocaleString("en-GB")} ${v === 1 ? "search" : "searches"} a month${market ? ` in ${market}` : ""}` : "No volume data";
+
+/** "case study" / "case studies", or "story" / "stories" for a consumer business. */
+export const proofWord = (n: number, a: Audience): string => (a === "b2c" ? (n === 1 ? "story" : "stories") : n === 1 ? "case study" : "case studies");
+
+/** Where and when a volume was read, in the customer's words (the stored source is "google_ads_search_volume:UK:2026-12-21"). */
+export function volumeSourceLine(src: string | null | undefined): string | null {
+  const m = /^google_ads_search_volume:([A-Za-z]{2,4}):(\d{4})-(\d{2})-(\d{2})$/.exec(src ?? "");
+  if (!m) return null;
+  const month = new Date(`${m[2]}-${m[3]}-${m[4]}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return `Google search volume, ${m[1]}, read ${month}`;
+}
+
+/** The recommendation as the customer reads it, with the sector named. */
+export function sectorHeadline(r: Pick<SectorRow, "recommendation" | "override" | "sector" | "search_term">, a: Audience): string {
+  const w = sectorWording(a);
+  switch (finalRecommendation(r)) {
+    case "new_page": return `Add a page: ${r.search_term ?? r.sector}`;
+    case "link_existing": return `Link these case studies to your existing ${r.sector} page`;
+    default: return w.label.say_clearly;
+  }
+}
+
+/** The one-line linking plan: case studies, the sector page, the service page, and the way back. */
+export function linkingPlan(r: Pick<SectorRow, "recommendation" | "override" | "sector" | "search_term" | "detail" | "proof_item_ids">, a: Audience): string {
+  const n = r.proof_item_ids.length;
+  const what = proofWord(n, a);
+  const svc = r.detail?.service?.trim() || "service";
+  switch (finalRecommendation(r)) {
+    case "new_page": return `Link the ${n} ${r.sector} ${what} to the new "${r.search_term ?? r.sector}" page, that page on to your ${svc} page, and your ${svc} page back to it.`;
+    case "link_existing": return `Link the ${n} ${r.sector} ${what} to your ${r.sector} page, check that page links on to your ${svc} page, and that your ${svc} page links back.`;
+    default: return `Name ${r.sector} in your ${svc} page text and in the titles of the ${n} ${r.sector} ${what}, so the page says what the work already shows.`;
+  }
+}
+
+/** The planned action an accepted suggestion creates (title within the 200 characters an action allows). */
+export function sectorAction(r: Pick<SectorRow, "recommendation" | "override" | "sector" | "search_term" | "detail" | "proof_item_ids">, a: Audience): { title: string; detail: string } {
+  const w = sectorWording(a);
+  const title = (() => {
+    switch (finalRecommendation(r)) {
+      case "new_page": return `Write a "${r.search_term ?? r.sector}" page`;
+      case "link_existing": return `Link the ${r.sector} proof to your existing ${r.sector} page`;
+      default: return `Say ${r.sector} more clearly on your ${r.detail?.service?.trim() || "service"} page`;
+    }
+  })();
+  return { title: title.slice(0, 200), detail: `${linkingPlan(r, a)} ${finalRecommendation(r) === "new_page" ? w.swap : ""}`.trim().slice(0, 1000) };
+}
+
+/** The first of next month, as the planned action's month (a suggestion accepted now is for next month). */
+export function nextMonthStart(today: string): string {
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
+/** The Your plan card's one line, or null when there is nothing to say. */
+export function sectorSummary(rows: Pick<SectorRow, "recommendation" | "override">[], a: Audience): string | null {
+  const w = sectorWording(a);
+  const pages = rows.filter((r) => finalRecommendation(r) === "new_page").length;
+  if (pages) return `${pages} ${pages === 1 ? w.noun : w.nounMany} your ${a === "b2c" ? "reviews and stories" : "case studies"} could support`;
+  const other = rows.length;
+  return other ? `${other} ${a === "b2c" ? (other === 1 ? "customer type or use" : "customer types or uses") : other === 1 ? "sector" : "sectors"} your ${a === "b2c" ? "stories prove" : "case studies prove"} that your site could say more clearly` : null;
 }
 
 /** The Overview card's figures: the score line, the first strength and the plain status. */
