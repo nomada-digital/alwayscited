@@ -53,6 +53,19 @@ test("never all red: a genuine strength first, from counts the data supports", (
   assert.ok(!strengths([item({ named_quote: false })], [], "b2b").some((s) => /named quote/.test(s)));
 });
 
+test("strengths agree in number at one and two", () => {
+  const bare = item({ named_quote: false, has_numbers: false, own_page: false });
+  const gapLine = (counts: number[]) => strengths([], counts.map((proof_count) => ({ proof_count })), "b2b")[0];
+  assert.equal(gapLine([1]), "Your one service or sector already has proof behind it");
+  assert.equal(gapLine([1, 0]), "1 of 2 services and sectors already has proof behind it");
+  assert.equal(gapLine([1, 1]), "2 of 2 services and sectors already have proof behind them");
+  const named = item({ named_quote: true, has_numbers: false, own_page: false });
+  assert.equal(strengths([named], [], "b2b")[0], "1 named quote, with a person and where they are from");
+  assert.equal(strengths([named, named], [], "b2b")[0], "2 named quotes, each with a person and where they are from");
+  assert.equal(strengths([bare], [], "b2b")[0], "You already have 1 case study or testimonial on your site, which is the hard part");
+  assert.equal(strengths([bare, bare], [], "b2c")[0], "You already have 2 pieces of proof on your site, which is the hard part");
+});
+
 test("B2B says case studies, B2C says reviews and customer stories; null is B2B", () => {
   assert.equal(audienceOf(null), "b2b");
   assert.equal(audienceOf(undefined), "b2b");

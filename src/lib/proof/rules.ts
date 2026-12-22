@@ -107,14 +107,19 @@ export function strengths(items: Pick<ItemRow, Check | "override" | "kind" | "ow
   const w = wording(a);
   const out: string[] = [];
   const named = items.filter((i) => effective(i, "named_quote"));
-  if (named.length) out.push(`${plural(named.length, "named quote", "named quotes")}, each with a person and where they are from`);
+  if (named.length) out.push(`${plural(named.length, "named quote", "named quotes")}, ${named.length === 1 ? "" : "each "}with a person and where they are from`);
   const numbers = items.filter((i) => effective(i, "has_numbers"));
   if (numbers.length) out.push(`${plural(numbers.length, "piece of proof", "pieces of proof")} with a real, sourced number`);
   const own = items.filter(ownPage);
   if (own.length) out.push(`${plural(own.length, "piece of proof", "pieces of proof")} with ${own.length === 1 ? "its" : "their"} own page, so AI can cite ${own.length === 1 ? "it" : "them"}`);
   const covered = gaps.filter((g) => g.proof_count > 0).length;
-  if (gaps.length && covered) out.push(`${covered} of ${gaps.length} services and sectors already have proof behind them`);
-  if (!out.length && items.length) out.push(`You already have ${plural(items.length, `${w.proofOne} on your site`, `pieces of ${w.proof.split(" and ")[0]} on your site`)}, which is the hard part`);
+  if (gaps.length && covered)
+    out.push(
+      gaps.length === 1
+        ? "Your one service or sector already has proof behind it"
+        : `${covered} of ${gaps.length} services and sectors already ${covered === 1 ? "has" : "have"} proof behind ${covered === 1 ? "it" : "them"}`,
+    );
+  if (!out.length && items.length) out.push(`You already have ${plural(items.length, `${w.proofOne} on your site`, "pieces of proof on your site")}, which is the hard part`);
   if (!out.length && gaps.length) out.push(`Your site says clearly what you sell: ${plural(gaps.length, "service or sector", "services and sectors")} found`);
   return out.slice(0, 3);
 }
