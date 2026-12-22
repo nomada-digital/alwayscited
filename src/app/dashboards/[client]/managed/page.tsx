@@ -9,6 +9,7 @@ import OnSiteCard from "@/components/dash/OnSiteCard";
 import WorkCompleted from "@/components/dash/WorkCompleted";
 import PlanControls from "@/components/dash/PlanControls";
 import { CONTACT_EMAIL } from "@/config/contact";
+import { onSiteBy } from "@/config/onsite";
 import { pageData } from "@/lib/dash/page-data";
 import { deliverables, delivered, tierInfo } from "@/lib/dash/plan";
 import { money, monthDay, nextMonthStart } from "@/lib/dash/plan-change";
@@ -67,7 +68,7 @@ export default async function Managed({ params, searchParams }: { params: Promis
       ) : (
         managed.map((c, i) => <ManagedCluster key={c.id} ws={ws} c={c} n={i + 1} href={`${base}/${slug}/clusters/${c.id}`} />)
       )}
-      {proof ? <OnSiteCard view={proof} a={proofAudience} paid today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref={`${base}/${slug}/plan#plans`} /> : null}
+      {proof ? <OnSiteCard view={proof} a={proofAudience} by={onSiteBy(slug)} paid today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref={`${base}/${slug}/plan#plans`} /> : null}
       <WorkCompleted items={work} base={base} slug={slug} />
       <PlanControls
         slug={slug}

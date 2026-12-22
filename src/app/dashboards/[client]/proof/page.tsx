@@ -4,6 +4,7 @@ import Link from "next/link";
 import ProofSection, { PlanBadge } from "@/components/dash/ProofSection";
 import { PageHead } from "@/components/dash/Shell";
 import { isSampleClient } from "@/lib/dash/host";
+import { onSiteBy, onSiteCopy } from "@/config/onsite";
 import { pageData } from "@/lib/dash/page-data";
 import { readAudience, readProof } from "@/lib/proof/proof-data";
 
@@ -24,14 +25,14 @@ export default async function Proof({ params }: { params: Promise<{ client: stri
   return (
     <>
       <PageHead
-        micro={<>Your experience · On-site work</>}
+        micro={<>Your experience · {onSiteCopy(onSiteBy(slug)).badge}</>}
         title="How well do you articulate your experience?"
         intro="People now ask AI tools about their specific problem, and the pages AI picks are named, problem-first proof. A business that has done the work but does not say so clearly gets skipped."
       >
-        <PlanBadge />
+        <PlanBadge by={onSiteBy(slug)} />
         <p style={{ margin: "10px 0 0", fontSize: 13.5 }}><Link href={`${base}/${slug}/${ws.client.tier === "tracked" ? "plan" : "managed"}#on-site`}>Back to your plan</Link></p>
       </PageHead>
-      <ProofSection view={view} a={a} tier={ws.client.tier} tierCited={ws.client.tier !== "tracked"} base={base} slug={slug} staff={staff} today={ws.today} defaultMonth={`${ws.today.slice(0, 7)}-01`} />
+      <ProofSection view={view} a={a} by={onSiteBy(slug)} tier={ws.client.tier} tierCited={ws.client.tier !== "tracked"} base={base} slug={slug} staff={staff} today={ws.today} defaultMonth={`${ws.today.slice(0, 7)}-01`} />
     </>
   );
 }

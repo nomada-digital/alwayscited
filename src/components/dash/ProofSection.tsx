@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import TierName from "@/components/TierName";
 import { actionFor } from "@/config/client-actions";
-import { CHECKS, type Audience, type ItemRow, type ProofView, STATUS_LABEL, checkTotals, effective, ownPage, passCount, passesAll, score, LEVEL_LABEL, sortGaps, strengths, wording } from "@/lib/proof/rules";
+import { type OnSiteBy, onSiteCopy } from "@/config/onsite";
+import { CHECKS, type Audience, type ItemRow, type ProofView, checkTotals, effective, ownPage, passCount, passesAll, score, LEVEL_LABEL, sortGaps, strengths, wording } from "@/lib/proof/rules";
 
 import CopyBrief from "./CopyBrief";
 import { fullDay } from "./Figures";
@@ -15,10 +16,10 @@ const LEVEL_PILL = { strong: "pill good", some_gaps: "pill warn", big_gaps: "pil
 const KIND = { case_study: "Case study", testimonial: "Testimonial", review: "Review" } as const;
 
 /** The badge that says this is part of the on-site work in the alwayscited plan (Danny, 20 Dec 2026: "make it obvious"). */
-export function PlanBadge() {
+export function PlanBadge({ by }: { by: OnSiteBy }) {
   return (
     <span className="pill accent" style={{ fontSize: 12.5, padding: "4px 12px" }} data-proof-badge>
-      Part of your <TierName tier="cited" /> plan · On-site work
+      Part of your <TierName tier="cited" /> plan · {onSiteCopy(by).badge}
     </span>
   );
 }
@@ -35,8 +36,9 @@ function Checks({ item, a }: { item: ItemRow; a: Audience }) {
   );
 }
 
-export default function ProofSection({ view, a, tier, base, slug, staff, tierCited, today, defaultMonth }: { view: ProofView; a: Audience; tier: string; base: string; slug: string; staff: boolean; tierCited: boolean; today: string; defaultMonth: string }) {
+export default function ProofSection({ view, a, by, tier, base, slug, staff, tierCited, today, defaultMonth }: { view: ProofView; a: Audience; by: OnSiteBy; tier: string; base: string; slug: string; staff: boolean; tierCited: boolean; today: string; defaultMonth: string }) {
   const w = wording(a);
+  const c = onSiteCopy(by);
   const items = view.items;
   const s = score(items);
   const str = strengths(items, view.gaps, a);
@@ -48,7 +50,7 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
     return (
       <div className="dash-card empty" data-proof-empty>
         <b>We have not read your site for this yet</b>
-        We read your site for {w.proof} and testimonials as part of the on-site work, and will show what we find here.
+        We read your site for {w.proof} and testimonials {c.notRead}, and will show what we find here.
       </div>
     );
   }
@@ -67,10 +69,10 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
         ) : null}
         {items.length ? (
           <div className="dash-grid k4" style={{ marginTop: 14, gap: 10 }}>
-            {CHECKS.map((c) => (
-              <div key={c} style={{ background: "var(--chip)", borderRadius: 12, padding: "10px 12px" }}>
-                <div className="num" style={{ fontSize: 20, fontWeight: 700 }}>{totals[c]} <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>of {items.length}</span></div>
-                <div style={{ fontSize: 12.5 }}>{w.checks[c]}</div>
+            {CHECKS.map((k) => (
+              <div key={k} style={{ background: "var(--chip)", borderRadius: 12, padding: "10px 12px" }}>
+                <div className="num" style={{ fontSize: 20, fontWeight: 700 }}>{totals[k]} <span className="muted" style={{ fontSize: 13, fontWeight: 500 }}>of {items.length}</span></div>
+                <div style={{ fontSize: 12.5 }}>{w.checks[k]}</div>
               </div>
             ))}
           </div>
@@ -107,7 +109,7 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
               {staff ? <ItemEdit item={i} slug={slug} base={base} audience={a} /> : null}
             </article>
           );
-        }) : <p className="muted" style={{ margin: "10px 0 0" }}>We did not find a {w.proofOne} we could read on your site. That is the first thing we would fix.</p>}
+        }) : <p className="muted" style={{ margin: "10px 0 0" }}>We did not find a {w.proofOne} we could read on your site. {c.noProof}</p>}
       </section>
 
       <section className="dash-card" id="gaps" aria-label="Services and sectors with no proof" style={{ marginTop: 16 }}>
@@ -136,8 +138,9 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
 
       <SectorsBlock view={view} a={a} slug={slug} base={base} staff={staff} tierCited={tierCited} />
 
-      <section className="dash-card" id="doing" aria-label="What we are doing about it this month" style={{ marginTop: 16 }}>
-        <h2>What we&rsquo;re doing about it this month</h2>
+      <section className="dash-card" id="doing" aria-label={by === "us" ? "What we are doing about it this month" : c.heading} style={{ marginTop: 16 }}>
+        <h2>{c.heading}</h2>
+        {tierCited && c.note ? <p className="intro">{c.note}</p> : null}
         {tierCited ? (
           <>
             {view.actions.length ? (
@@ -147,9 +150,9 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
                   return (
                     <li key={x.id} style={{ borderTop: "1px solid var(--wash-line)", padding: "12px 0" }} data-proof-action>
                       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                        <span className={x.status === "done" ? "pill good" : x.status === "with_you" ? "pill warn" : "pill accent"}>{STATUS_LABEL[x.status]}</span>
+                        <span className={x.status === "done" ? "pill good" : x.status === "with_you" ? "pill warn" : "pill accent"}>{c.status[x.status]}</span>
                         <span className="faint" style={{ fontSize: 12 }}>{monthName(x.month)}</span>
-                        {x.needs_client && x.status !== "with_you" ? <span className="pill warn">We need something from you</span> : null}
+                        {x.needs_client && x.status !== "with_you" ? <span className="pill warn">{c.needsClient}</span> : null}
                       </div>
                       <div style={{ fontWeight: 600, marginTop: 6 }}>{x.title}</div>
                       {x.detail ? <div className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>{x.detail}</div> : null}
@@ -160,11 +163,11 @@ export default function ProofSection({ view, a, tier, base, slug, staff, tierCit
                   );
                 })}
               </ul>
-            ) : <p className="muted" style={{ margin: "10px 0 0" }}>Nothing planned yet this month. We set the first actions from this audit.</p>}
+            ) : <p className="muted" style={{ margin: "10px 0 0" }}>{c.empty}</p>}
             {staff ? <ActionEdit action={null} slug={slug} base={base} defaultMonth={defaultMonth} /> : null}
           </>
         ) : (
-          <p style={{ margin: "10px 0 0" }}>Fixing these gaps is part of the <TierName tier="cited" /> plan. <Link href={`${base}/${slug}/plan`}>See your plan options</Link></p>
+          <p style={{ margin: "10px 0 0" }}>{c.upsell} <TierName tier="cited" /> plan. <Link href={`${base}/${slug}/plan`}>See your plan options</Link></p>
         )}
       </section>
 

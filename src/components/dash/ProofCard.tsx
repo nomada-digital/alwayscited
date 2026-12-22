@@ -1,12 +1,13 @@
 import Link from "next/link";
 
 import { PlanBadge } from "./ProofSection";
+import { type OnSiteBy } from "@/config/onsite";
 import { type ProofView, type Audience, summary, LEVEL_LABEL } from "@/lib/proof/rules";
 
 const PILL = { strong: "pill good", some_gaps: "pill warn", big_gaps: "pill bad" } as const;
 
 /** The Overview's compact card for the proof section: the score line, a strength first, and the way in. */
-export default function ProofCard({ view, a, href }: { view: ProofView; a: Audience; href: string }) {
+export default function ProofCard({ view, a, by, href }: { view: ProofView; a: Audience; by: OnSiteBy; href: string }) {
   if (!view.audit) return null;
   const s = summary(view, a);
   return (
@@ -14,7 +15,7 @@ export default function ProofCard({ view, a, href }: { view: ProofView; a: Audie
       <div className="dash-card-head">
         <div>
           <h2>How well do you articulate your experience?</h2>
-          <p style={{ margin: "6px 0 0" }}><PlanBadge /></p>
+          <p style={{ margin: "6px 0 0" }}><PlanBadge by={by} /></p>
         </div>
         <Link className="btn" href={href}>See the detail</Link>
       </div>

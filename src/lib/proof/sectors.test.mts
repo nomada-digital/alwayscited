@@ -126,7 +126,7 @@ test("census: the fifth block is on the proof page under the proof section, and 
   assert.match(block, /Building these pages is part of the <TierName tier="cited" \/> plan/);
   const card = read("src/components/dash/OnSiteCard.tsx");
   assert.match(card, /sectorSummary\(view\.sectors, a\)/);
-  assert.match(read("src/components/dash/ProofSection.tsx"), /Part of your <TierName tier="cited" \/> plan · On-site work/, "the badge is unchanged");
+  assert.match(read("src/components/dash/ProofSection.tsx"), /Part of your <TierName tier="cited" \/> plan · \{onSiteCopy\(by\)\.badge\}/, "the badge stays; its last words are per client since 22 Dec 2026 (config/onsite.ts)");
 });
 
 test("copy reads right at one: 'proves', and no plural sector beside a singular count", () => {

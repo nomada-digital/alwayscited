@@ -10,6 +10,7 @@ import WorkCompleted from "@/components/dash/WorkCompleted";
 import { PACK_CLUSTERS, PACK_KEYWORDS, PACK_PROMPTS, trackingPackPrice } from "@/config/pricing";
 import { SITE_ORIGIN } from "@/lib/app-host";
 import { readInvoices } from "@/lib/dash/invoices";
+import { onSiteBy } from "@/config/onsite";
 import { pageData } from "@/lib/dash/page-data";
 import { isSampleClient } from "@/lib/dash/host";
 import { readWork } from "@/lib/dash/work";
@@ -91,7 +92,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           </div>
         </div>
       </div>
-      {proof ? <OnSiteCard view={proof} a={proofAudience} paid={false} today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref="#plans" /> : null}
+      {proof ? <OnSiteCard view={proof} a={proofAudience} by={onSiteBy(slug)} paid={false} today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref="#plans" /> : null}
       <WorkCompleted items={work} base={base} slug={slug} />
       <div className="dash-card" id="billing">
         <div className="dash-card-head">

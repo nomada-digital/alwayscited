@@ -141,9 +141,10 @@ test("census: the edit route refuses anything but a live staff view token, and t
 
 test("census: the badge, the explainer and the tracked-tier line are on the page", () => {
   const sec = read("src/components/dash/ProofSection.tsx");
-  assert.match(sec, /Part of your <TierName tier="cited" \/> plan · On-site work/);
+  assert.match(sec, /Part of your <TierName tier="cited" \/> plan · \{onSiteCopy\(by\)\.badge\}/); // 22 Dec 2026: per client
   assert.match(sec, /tierCited \? \(/);
-  assert.match(sec, /Fixing these gaps is part of the <TierName tier="cited" \/> plan/);
+  // 22 Dec 2026: the line is per client now (config/onsite.ts): we recommend by default, "Fixing these gaps" only where we implement.
+  assert.match(sec, /\{c\.upsell\} <TierName tier="cited" \/> plan/);
   const page = read("src/app/dashboards/[client]/proof/page.tsx");
   assert.match(page, /How well do you articulate your experience\?/);
   assert.match(page, /the pages AI picks are named, problem-first proof/);
@@ -151,7 +152,7 @@ test("census: the badge, the explainer and the tracked-tier line are on the page
 });
 
 test("census: no vendor names, placement costs or em-dashes in the section's copy or its migration", () => {
-  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/components/dash/OnSiteCard.tsx", "src/components/dash/SectorsBlock.tsx", "src/lib/proof/rules.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
+  for (const f of ["src/components/dash/ProofSection.tsx", "src/components/dash/ProofCard.tsx", "src/components/dash/OnSiteCard.tsx", "src/components/dash/SectorsBlock.tsx", "src/lib/proof/rules.ts", "src/config/onsite.ts", "src/app/dashboards/[client]/proof/page.tsx"]) {
     const src = code(f).replace(/export const NOT_FOR_CUSTOMERS.*\n/, "");
     assert.ok(!NOT_FOR_CUSTOMERS.test(src), `${f} names a vendor or a cost`);
     assert.ok(!src.includes("\u2014"), `${f} has an em-dash`);
@@ -202,7 +203,7 @@ test("census: the on-site card is on the managed page and, as an opportunity, on
   const card = read("src/components/dash/OnSiteCard.tsx");
   assert.match(card, /How well do you articulate your experience\?/);
   assert.match(card, /See everything we found/);
-  assert.match(card, /Fixing these gaps is part of the <TierName tier="cited" \/> plan/);
+  assert.match(card, /\{c\.upsell\} <TierName tier="cited" \/> plan/); // 22 Dec 2026: per client, config/onsite.ts
   const shell = read("src/components/dash/Shell.tsx");
   assert.match(shell, /label: "Schema"[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*label: "Your experience", icon: "edit", sub: true/);
 });
