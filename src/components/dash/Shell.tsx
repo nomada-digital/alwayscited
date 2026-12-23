@@ -30,6 +30,8 @@ export default function Shell({ ws, others, base, demo = false, viewAs = null, b
     { href: `${root}/clusters`, label: "Clusters", icon: "clusters", n: ws.clusters.length },
     { href: `${root}/ai`, label: "AI visibility", icon: "ai" },
     { href: `${root}/google`, label: "Search positions", icon: "google" },
+    // 23 Dec 2026: visits from search and AI (Google Analytics). Not on a shared demo, which never reads real visits.
+    ...(demo && !viewAs ? [] : [{ href: `${root}/traffic`, label: "Traffic", icon: "traffic" }]),
     // Map pack geo-grids (22 Oct 2026): only for a client with a grid set up.
     ...(ws.localGrids ? [{ href: `${root}/local`, label: "Map pack", icon: "local" }] : []),
     // Local listings (17 Nov 2026): only for a customer with a list (config/local-listings.ts).

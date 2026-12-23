@@ -40,6 +40,8 @@ type Snap = {
   opportunities: Raw["opportunities"];
   groups?: Raw["groups"];
   placements?: Raw["placements"];
+  /** 23 Dec 2026: the integrations drawn as connected, and the Traffic page's figures (traffic-io.ts reads `traffic`). */
+  connections?: Raw["connections"];
 };
 
 const KEY = Symbol.for("alwayscited.dashFixture");
@@ -85,7 +87,7 @@ function store(): Store {
     footprint: s.footprint ? { pulled_on: s.footprint.pulled_on ?? today, rows: s.footprint.rows ?? [] } : null,
     opportunities: s.opportunities ?? [],
     placements: s.placements ?? [],
-    connections: [],
+    connections: s.connections ?? [],
     consoleRows: [],
     groupsReady: true,
     planRequests: { swap: null, upgrades: [] },
