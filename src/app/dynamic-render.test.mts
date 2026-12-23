@@ -224,6 +224,8 @@ test("the routes that cannot be rendered here are exactly the seven known ones",
     "/dashboards/[client]/setup",
     "/dashboards/[client]/sources",
     "/dashboards/[client]/sources/[domain]",
+    // 23 Dec 2026: Traffic, behind the same sign-in, and its figures come from the hub.
+    "/dashboards/[client]/traffic",
     "/scan/[token]",
   ]);
 

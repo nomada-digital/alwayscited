@@ -85,6 +85,7 @@ const CLOSED_ON_PURPOSE: Record<string, string> = {
   "/dashboards/[client]/settings": "one client's team and settings; private, same membership 404",
   "/dashboards/[client]/alwaystracked": "one paid client's alwaystracked view of its own figures; private, same membership 404",
   "/dashboards/[client]/sources": "the sites the engines cite for one client; private, same membership 404",
+  "/dashboards/[client]/traffic": "one client's own visits from search and AI (23 Dec 2026), only where its figures have arrived; private, same membership 404",
   "/dashboards/auth": "the dashboards host's sign-in link button; nothing on it is meant to be found",
   "/dashboards/login": "the dashboards host's sign-in form; nothing on it is meant to be found by search",
 

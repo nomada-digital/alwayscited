@@ -107,6 +107,8 @@ const KEYS: Record<string, Record<string, string>> = {
     why: 'sp.team === "refused" ? teamWhy(sp.why) : null',
   },
   "/setup": {},
+  // 23 Dec 2026: Traffic. One of week, month or quarter, else month (lib/dash/traffic.ts periodFrom).
+  "/traffic": { period: "periodFrom(sp.period)" },
   // One of SOURCE_RANGES, else the page's default.
   "/sources": { range: "(SOURCE_RANGES as readonly number[]).includes(Number(sp.range))" },
   "/sources/[domain]": { range: "(SOURCE_RANGES as readonly number[]).includes(Number(sp.range))" },

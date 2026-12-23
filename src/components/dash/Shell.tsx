@@ -18,7 +18,7 @@ import ViewAsSuggest from "./ViewAsSuggest";
  * the sections, and the plan's allowances, always in view, so a full one is
  * seen before an add is refused.
  */
-export default function Shell({ ws, others, base, demo = false, viewAs = null, banner = null, waiting = null, prompts = 0, logo = null, children }: { ws: Workspace; others: { slug: string; domain: string }[]; base: string; demo?: boolean; viewAs?: { by: string; expiresAt: string } | null; banner?: PlanBanner | null; waiting?: string | null; prompts?: number; logo?: string | null; children: React.ReactNode }) {
+export default function Shell({ ws, others, base, demo = false, viewAs = null, banner = null, waiting = null, prompts = 0, logo = null, traffic = false, children }: { ws: Workspace; others: { slug: string; domain: string }[]; base: string; demo?: boolean; viewAs?: { by: string; expiresAt: string } | null; banner?: PlanBanner | null; waiting?: string | null; prompts?: number; logo?: string | null; traffic?: boolean; children: React.ReactNode }) {
   const root = `${base}/${ws.client.slug}`;
   const a = ws.allowances;
   const items = [
@@ -30,6 +30,8 @@ export default function Shell({ ws, others, base, demo = false, viewAs = null, b
     { href: `${root}/clusters`, label: "Clusters", icon: "clusters", n: ws.clusters.length },
     { href: `${root}/ai`, label: "AI visibility", icon: "ai" },
     { href: `${root}/google`, label: "Search positions", icon: "google" },
+    // 23 Dec 2026: visits from search and AI (Google Analytics): only for a customer whose figures have arrived (traffic-io.ts hasTraffic).
+    ...(traffic ? [{ href: `${root}/traffic`, label: "Traffic", icon: "traffic" }] : []),
     // Map pack geo-grids (22 Oct 2026): only for a client with a grid set up.
     ...(ws.localGrids ? [{ href: `${root}/local`, label: "Map pack", icon: "local" }] : []),
     // Local listings (17 Nov 2026): only for a customer with a list (config/local-listings.ts).

@@ -43,6 +43,8 @@ type Snap = {
   placements?: Raw["placements"];
   /** The on-site section's rows (lib/proof/proof-data.ts readProof), in the shape shapeProof takes. */
   proof?: Parameters<typeof shapeProof>[0] & { business_type?: string | null };
+  /** 23 Dec 2026: the integrations drawn as connected, and the Traffic page's figures (traffic-io.ts reads `traffic`). */
+  connections?: Raw["connections"];
 };
 
 /** The snapshot's on-site rows, or null. Read by proof-data.ts only, and only in a fixture run. */
@@ -97,7 +99,7 @@ function store(): Store {
     footprint: s.footprint ? { pulled_on: s.footprint.pulled_on ?? today, rows: s.footprint.rows ?? [] } : null,
     opportunities: s.opportunities ?? [],
     placements: s.placements ?? [],
-    connections: [],
+    connections: s.connections ?? [],
     consoleRows: [],
     groupsReady: true,
     planRequests: { swap: null, upgrades: [] },
