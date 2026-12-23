@@ -19,11 +19,11 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
+import { type Fetched, get, key, linksOf, noChrome, norm, sitemapUrls, strip, textOf } from "../../src/lib/proof/reader.ts";
 import { dedupeItems, roleIsNamed } from "../../src/lib/proof/rules.ts";
 
 const REF = "bhvjmlrekrwlrabpysja";
 const MODEL = "claude-sonnet-5-5";
-const UA = "alwayscited-proof-audit/1.0 (+https://alwayscited.com)";
 const MAX_PAGES = 60;
 
 const [slug, ...flags] = process.argv.slice(2);
@@ -33,36 +33,6 @@ if (!slug) throw new Error("usage: proof-audit.mts <slug> [--write]");
 const sql = (q: string) => JSON.parse(execFileSync("supabase", ["db", "query", "--linked", "--project-ref", REF, "-o", "json", q], { encoding: "utf8", maxBuffer: 1 << 28 }).replace(/^[^{]*/, "")) as { rows: Record<string, unknown>[] };
 const lit = (v: unknown): string => (v === null || v === undefined ? "null" : typeof v === "boolean" ? String(v) : typeof v === "number" ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
 const arr = (a: string[]) => `array[${a.map(lit).join(",")}]::text[]`;
-
-// ---------- reading ----------
-const strip = (h: string) => h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>|<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->/gi, " ");
-const noChrome = (h: string) => strip(h).replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
-const textOf = (h: string) => h.replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/blockquote)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;|&lsquo;/g, "'").replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&pound;/g, "£").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
-const norm = (s: string) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
-const key = (u: string) => { try { const x = new URL(u); x.hash = ""; x.search = ""; return (x.origin + x.pathname).replace(/\/+$/, "").replace("://www.", "://").toLowerCase(); } catch { return u; } };
-const linksOf = (h: string, base: string) => [...h.matchAll(/<a\b[^>]*?href=["']([^"'#]+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)].flatMap((m) => { try { return [{ href: new URL(m[1]!, base).toString(), text: textOf(m[2]!).slice(0, 80) }]; } catch { return []; } });
-
-async function get(url: string): Promise<{ url: string; html: string } | null> {
-  try {
-    const r = await fetch(url, { headers: { "user-agent": UA, accept: "text/html,application/xml" }, redirect: "follow", signal: AbortSignal.timeout(12000) });
-    if (!r.ok) return null;
-    const html = (await r.text()).slice(0, 1_500_000);
-    return { url: r.url, html };
-  } catch { return null; }
-}
-
-async function sitemapUrls(origin: string): Promise<string[]> {
-  const seen = new Set<string>(); const out: string[] = [];
-  const queue = [`${origin}/sitemap.xml`, `${origin}/sitemap_index.xml`];
-  for (let i = 0; i < queue.length && i < 12; i++) {
-    const r = await get(queue[i]!); if (!r) continue;
-    for (const m of r.html.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-      const u = m[1]!.replace(/&amp;/g, "&");
-      if (/\.xml(\.gz)?$/i.test(u)) { if (!seen.has(u)) { seen.add(u); queue.push(u); } } else out.push(u);
-    }
-  }
-  return [...new Set(out)].slice(0, 800);
-}
 
 const PROOF = /(case-stud|testimonial|review|our-work|\/work(\/|$)|success|stories|story|customer|client|results|portfolio|projects|feedback|praise|reference)/i;
 const SKIP = /(privacy|terms|cookie|legal|login|sign-?in|cart|checkout|account|\/blog|\/news|\/insights|\/press|\/careers|\/jobs|\.(pdf|jpg|png)$|\/tag\/|\/category\/|\/author\/|policy|sitemap)/i;
@@ -130,7 +100,7 @@ const proofKeys = new Set(proofUrls.map(key));
 const serviceUrls = pool0.filter((u) => !proofKeys.has(key(u)) && key(u) !== key(home.url) && depth(u) >= 1 && depth(u) <= 2).sort((a, b) => depth(a) - depth(b)).slice(0, 16);
 const todo = [...new Set([...proofUrls, ...serviceUrls])].slice(0, MAX_PAGES);
 
-const fetched = (await pool(todo, 6, get)).filter((x): x is { url: string; html: string } => !!x);
+const fetched = (await pool(todo, 6, get)).filter((x): x is Fetched => !!x);
 const mk = (r: { url: string; html: string }, role: Page["role"]): Page => {
   const body = noChrome(r.html);
   const title = textOf(r.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").slice(0, 160);

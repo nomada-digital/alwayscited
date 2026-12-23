@@ -81,6 +81,7 @@ export async function readWork(clientId: string, db?: SupabaseClient): Promise<W
     .select("id, title, detail, month")
     .eq("client_domain_id", clientId)
     .eq("status", "done")
+    .eq("held", false)
     .is("archived_at", null);
   const extra: WorkRow[] = dErr ? [] : ((done ?? []) as { id: string; title: string; detail: string | null; month: string }[])
     .filter((a) => !have.has(a.title.trim().toLowerCase()))

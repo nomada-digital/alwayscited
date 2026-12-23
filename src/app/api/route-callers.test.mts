@@ -300,6 +300,12 @@ const NO_CALLER: { route: string; method: string; why: string; earns: () => bool
     earns: () => declaredCron("/api/cron/stripe-audit"),
   },
   {
+    route: "/api/cron/content-check",
+    method: "GET",
+    why: "Vercel Cron calls it weekly (the read of customers' sites for their on-site suggestions, 23 Dec 2026; switched off until app_settings.content_check_weekly is true); nothing in the app does.",
+    earns: () => declaredCron("/api/cron/content-check"),
+  },
+  {
     route: "/api/app/auth",
     method: "POST",
     // 18 Oct 2026, brief 2d: /app retired, every address 308s to the dashboards host; its only caller went with it.

@@ -133,7 +133,7 @@ export const CONNECT_LIMITS = { gaProperty: 24 };
 
 /** Suggest a change on a view-as page (10 Nov 2026, lib/dash/suggest.ts): the note, as the hub's ac-suggest keeps it. */
 /** The proof section's agency edit fields (20 Dec 2026): the same bounds proof_actions and proof_items check in the database. */
-export const PROOF_LIMITS = { title: 200, detail: 1000, note: 2000, month: 10 };
+export const PROOF_LIMITS = { title: 200, detail: 1000, note: 2000, month: 10, prompt: 6000, reason: 500 };
 
 export const SUGGEST_LIMITS = { note: 2000 };
 

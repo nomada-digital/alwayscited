@@ -71,6 +71,7 @@ export const RECOMMENDED: Requirement[] = [
  */
 export const NOT_REQUIRED: Record<string, string> = {
   NODE_ENV: "set by the runtime, never by us",
+  DASH_FIXTURE_STAFF: "local runs only: draws the snapshot in the agency view; read only while DASH_FIXTURE is set, which production refuses",
   // 10 Nov 2026, Danny: copied on customer update emails "for visibility, initially" (lib/email/visibility-cc.ts)
   AC_VISIBILITY_CC: "who is copied on customer update emails; unset or empty, nobody is",
   // 5 Nov 2026, the CSM build: Slack posts and the shortlist's Fatgrid caps. Unset, Slack posting logs "would post" and

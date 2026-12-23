@@ -6,11 +6,11 @@ import Nudges from "@/components/dash/Nudges";
 import { Delivery } from "@/components/dash/PlanCard";
 import { PageHead } from "@/components/dash/Shell";
 import OnSiteCard from "@/components/dash/OnSiteCard";
+import ContentSection from "@/components/dash/ContentSection";
 import WorkCompleted from "@/components/dash/WorkCompleted";
 import { PACK_CLUSTERS, PACK_KEYWORDS, PACK_PROMPTS, trackingPackPrice } from "@/config/pricing";
 import { SITE_ORIGIN } from "@/lib/app-host";
 import { readInvoices } from "@/lib/dash/invoices";
-import { onSiteBy } from "@/config/onsite";
 import { pageData } from "@/lib/dash/page-data";
 import { isSampleClient } from "@/lib/dash/host";
 import { readWork } from "@/lib/dash/work";
@@ -51,7 +51,7 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
   const work = ws.client.tier === "tracked" && (!demo || viewAs) ? await readWork(raw.client.id) : [];
   // 20 Dec 2026: a tracking plan sees the on-site opportunity as something the alwayscited plan adds (no new price).
   const tracking = ws.client.tier === "tracked";
-  const proof = tracking && !isSampleClient(raw.client.id) ? await readProof(raw.client.id, false) : null;
+  const proof = tracking && !isSampleClient(raw.client.id) ? await readProof(raw.client.id, !!viewAs) : null;
   const proofAudience = proof ? await readAudience(raw.client.id) : "b2b";
   const invDay = (s: number | null) => (s ? new Date(s * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "-");
   const billingWhy = typeof sp.billing === "string" ? (BILLING_WHY[sp.billing] ?? null) : null;
@@ -92,7 +92,8 @@ export default async function Plan({ params, searchParams }: { params: Promise<{
           </div>
         </div>
       </div>
-      {proof ? <OnSiteCard view={proof} a={proofAudience} by={onSiteBy(slug)} paid={false} today={ws.today} proofHref={`${base}/${slug}/proof`} plansHref="#plans" /> : null}
+      {proof ? <ContentSection actions={proof.actions} site={proof.onsite} slug={slug} base={base} staff={!!viewAs} today={ws.today} /> : null}
+      {proof ? <OnSiteCard view={proof} a={proofAudience} by={proof.onsite.by} paid={false} proofHref={`${base}/${slug}/proof`} plansHref="#plans" /> : null}
       <WorkCompleted items={work} base={base} slug={slug} />
       <div className="dash-card" id="billing">
         <div className="dash-card-head">

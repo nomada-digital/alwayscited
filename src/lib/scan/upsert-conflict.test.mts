@@ -271,6 +271,9 @@ test("the upsert sites are the ones we think they are", () => {
       "client_commercial_context:client_domain_id",
       "client_domains:account_id,domain,market,topic",
       "client_domains:account_id,domain,market,topic",
+      // 23 Dec 2026, monthly on-site suggestions: who makes the change, one row per client on client_onsite's primary key
+      // in 20261223150000_content_opportunity.sql (proof/edit.ts onsite_set).
+      "client_onsite:client_domain_id",
       // 13 Oct 2026, DIY P10 (spec 10 section 6.3): the month's comparison set,
       // one per client and month on comparison_sets' primary key in
       // 20261014210000_links.sql (links/write.ts writeSet).
