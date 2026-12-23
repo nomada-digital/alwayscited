@@ -5,6 +5,8 @@
  * agency view-as cannot drift apart.
  */
 
+import { type CheckState, type OnSite, ONSITE_DEFAULT, type OnSiteRow, type Theme, shapeAction, shapeOnSite } from "./content.ts";
+
 export const CHECKS = ["problem_first", "has_numbers", "named_quote", "linked_from_service"] as const;
 export type Check = (typeof CHECKS)[number];
 export type Kind = "case_study" | "testimonial" | "review";
@@ -32,7 +34,26 @@ export type ItemRow = {
   internal_note?: string | null;
 };
 export type GapRow = { id: string; label: string; kind: "service" | "sector"; proof_count: number; sold_on_url: string | null };
-export type ActionRow = { id: string; month: string; title: string; detail: string | null; status: ActionStatus; needs_client: boolean; brief_id: string | null; internal_note?: string | null };
+export type ActionRow = {
+  id: string;
+  month: string;
+  title: string;
+  detail: string | null;
+  status: ActionStatus;
+  needs_client: boolean;
+  brief_id: string | null;
+  internal_note?: string | null;
+  theme?: Theme | null;
+  position?: number;
+  prompt?: string | null;
+  /** When the customer's site was last read for this suggestion. */
+  checked_at?: string | null;
+  // staff only (content.ts shapeAction)
+  held?: boolean;
+  hold_reason?: string | null;
+  check_state?: CheckState | null;
+  status_set_by?: string | null;
+};
 export type AuditRow = { id: string; run_at: string; source: "auto" | "manual"; pages_read: number };
 
 /** Null business_type counts as B2B (Danny, 20 Dec 2026). */
@@ -75,7 +96,7 @@ export function wording(a: Audience) {
       };
 }
 
-export const STATUS_LABEL: Record<ActionStatus, string> = { planned: "Planned", in_progress: "In progress", with_you: "With you", done: "Done" };
+export const STATUS_LABEL: Record<ActionStatus, string> = { planned: "Not started", in_progress: "In progress", with_you: "With you", done: "Done" };
 
 /** A tick's final value: the agency's correction when there is one, else what the audit found. The auto value stays in the row. */
 export function effective(item: Pick<ItemRow, Check | "override">, check: Check): boolean {
@@ -157,24 +178,28 @@ export function dedupeItems<T extends Pick<ItemRow, Check | "override" | "own_pa
 export const ROLE_COUNTS_AS_NAMED = ["mortalentboutique-com"] as const;
 export const roleIsNamed = (slug: string) => (ROLE_COUNTS_AS_NAMED as readonly string[]).includes(slug);
 
-export type ProofView = { audit: AuditRow | null; items: ItemRow[]; gaps: GapRow[]; actions: ActionRow[]; sectors: SectorRow[] };
+export type ProofView = { audit: AuditRow | null; items: ItemRow[]; gaps: GapRow[]; actions: ActionRow[]; sectors: SectorRow[]; onsite: OnSite };
+export const EMPTY_VIEW: ProofView = { audit: null, items: [], gaps: [], actions: [], sectors: [], onsite: shapeOnSite(ONSITE_DEFAULT, false) };
 
 /**
  * The client-safe shape. Staff (the hub's view-as) keep internal_note; every other reader - the customer, a demo link -
- * gets none, and the notes are removed here from the rows themselves, not hidden by the page. Archived actions never show.
+ * gets none, and the notes are removed here from the rows themselves, not hidden by the page. Archived actions never show,
+ * and a held suggestion shows to staff only (Danny, 23 Dec 2026).
  */
-export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { internal_note?: string | null })[]; gaps: GapRow[]; actions: (ActionRow & { archived_at?: string | null })[]; sectors?: SectorRow[] }, staff: boolean): ProofView {
+export function shapeProof(raw: { audit: AuditRow | null; items: (ItemRow & { internal_note?: string | null })[]; gaps: GapRow[]; actions: (ActionRow & { archived_at?: string | null })[]; sectors?: SectorRow[]; onsite?: Partial<OnSiteRow> | null }, staff: boolean): ProofView {
   const strip = <T extends { internal_note?: string | null }>(r: T): T => {
     if (staff) return r;
     const { internal_note: _drop, ...rest } = r;
     void _drop;
     return rest as T;
   };
+  const onsite = shapeOnSite(raw.onsite, staff);
   return {
+    onsite,
     audit: raw.audit,
     items: dedupeItems(raw.items).map(strip),
     gaps: raw.gaps,
-    actions: raw.actions.filter((a) => !a.archived_at).map((a) => { const { archived_at: _a, ...rest } = a; void _a; return strip(rest as ActionRow); }),
+    actions: raw.actions.filter((a) => !a.archived_at && (staff || a.held !== true)).map((a) => { const { archived_at: _a, ...rest } = a; void _a; return shapeAction(rest as ActionRow, staff, onsite); }),
     // Why a phrase was rejected is for the agency: the customer's copy of a row never carries it.
     sectors: latestSectorRun(raw.sectors ?? []).map((r) => {
       const row = strip(r);
@@ -334,7 +359,7 @@ export function sectorSummary(rows: Pick<SectorRow, "recommendation" | "override
 }
 
 /** The Overview card's figures: the score line, the first strength and the plain status. */
-export function summary(view: ProofView, a: Audience) {
+export function summary(view: Pick<ProofView, "items" | "gaps">, a: Audience) {
   const s = score(view.items);
   const zero = view.gaps.filter((g) => g.proof_count === 0).length;
   return { ...s, zero, strength: strengths(view.items, view.gaps, a)[0] ?? null, label: LEVEL_LABEL[s.level] };

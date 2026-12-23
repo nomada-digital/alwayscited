@@ -358,6 +358,9 @@ const LONG_WITHOUT_PASS: Record<string, string> = {
   // 8 Nov 2026 (prompt-caching audit): collects the daily tracking's brand batches every ten minutes; a fallback
   // extraction can take minutes, so it budgets 240 s (brand-batches.ts COLLECT_BUDGET_MS) and leaves the rest to the next pass.
   "src/app/api/cron/brand-batches/route.ts": "collector budgets 240 s; a batch not reached waits for the next ten-minute pass",
+  // 23 Dec 2026, content opportunity release: the Monday read of customers' own sites (plain page fetches, no model or
+  // vendor call). check-run.ts stops starting reads at 240 s (CHECK_BUDGET_MS); it shipped asking for only 60.
+  "src/app/api/cron/content-check/route.ts": "weekly site read budgets 240 s; a suggestion not reached waits for the next run",
 };
 
 // ---------------------------------------------------------------------------

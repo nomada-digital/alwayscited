@@ -8,13 +8,13 @@ import GoogleTraffic from "@/components/dash/GoogleTraffic";
 import Nudges from "@/components/dash/Nudges";
 import PlanCard from "@/components/dash/PlanCard";
 import ProofCard from "@/components/dash/ProofCard";
+import ContentCard from "@/components/dash/ContentCard";
 import { isSampleClient } from "@/lib/dash/host";
 import { readAudience, readProof } from "@/lib/proof/proof-data";
 import { PageHead } from "@/components/dash/Shell";
 import { fullness } from "@/lib/dash/allowance";
 import { clusterKeywords } from "@/lib/dash/model";
 import { googleSummary } from "@/lib/dash/google-io";
-import { onSiteBy } from "@/config/onsite";
 import { pageData } from "@/lib/dash/page-data";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { checkTime, nextCheckAt } from "@/lib/tracking/check-time";
@@ -77,7 +77,8 @@ export default async function Overview({ params }: { params: Promise<{ client: s
         <Kpi href={`${base}/${slug}/clusters`} label="Clusters" value={ws.allowances.clusters.used} unit={`of ${ws.allowances.clusters.limit}`} sub={`${ws.allowances.prompts.used} of ${ws.allowances.prompts.limit} prompts · ${ws.clusters.reduce((n, c) => n + c.groups.length, 0)} keyword groups`} />
         <Kpi href={`${base}/${slug}/sources`} label="AI cites your site" value={cites ? cites.answers : 0} unit="answers" sub="Last 7 readings, any engine" />
       </div>
-      {proof ? <ProofCard view={proof} a={proofAudience} by={onSiteBy(slug)} href={`${base}/${slug}/proof`} /> : null}
+      {proof ? <ContentCard actions={proof.actions} site={proof.onsite} today={ws.today} href={`${base}/${slug}/${ws.client.tier === "tracked" ? "plan" : "managed"}#content`} /> : null}
+      {proof ? <ProofCard view={proof} a={proofAudience} by={proof.onsite.by} href={`${base}/${slug}/proof`} /> : null}
       {google ? <GoogleTraffic s={google} gsc={ws.connections.gsc ?? null} href={`${base}/${slug}/integrations`} canConnect={ws.canWrite || !!viewAs} beta={await betaOn()} /> : null}
       <div className="dash-grid side" style={{ marginTop: 16 }}>
         <div className="dash-card">

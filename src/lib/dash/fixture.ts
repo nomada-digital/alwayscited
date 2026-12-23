@@ -2,6 +2,7 @@ import "server-only";
 
 import { readFileSync } from "node:fs";
 
+import type { shapeProof } from "../proof/rules";
 import { applyOp, editReplaces, refuseOp, type Op } from "./ops";
 import { planShape } from "./plan";
 import { nextMonthStart, refuseSwap, refuseUpgrade } from "./plan-change";
@@ -40,7 +41,18 @@ type Snap = {
   opportunities: Raw["opportunities"];
   groups?: Raw["groups"];
   placements?: Raw["placements"];
+  /** The on-site section's rows (lib/proof/proof-data.ts readProof), in the shape shapeProof takes. */
+  proof?: Parameters<typeof shapeProof>[0] & { business_type?: string | null };
 };
+
+/** The snapshot's on-site rows, or null. Read by proof-data.ts only, and only in a fixture run. */
+export function fixtureProof(): NonNullable<Snap["proof"]> | null {
+  const path = dashFixturePath();
+  return path ? ((JSON.parse(readFileSync(path, "utf8")) as Snap).proof ?? null) : null;
+}
+
+/** DASH_FIXTURE_STAFF=1 draws a fixture run as the hub's view-as does (page-data.ts), to check the staff controls. */
+export const fixtureStaff = (): boolean => !!dashFixturePath() && process.env.DASH_FIXTURE_STAFF === "1";
 
 const KEY = Symbol.for("alwayscited.dashFixture");
 type Store = { raw: Raw; n: number };

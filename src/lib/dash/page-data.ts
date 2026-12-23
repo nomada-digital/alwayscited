@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { DEMO_HEADER, VIEW_HEADER, dashBase, demoLink, demoSlug } from "./host";
 import { betaOn } from "./beta";
 import { demoAs } from "./demo-state";
+import { fixtureStaff } from "./fixture";
 
 import { dashClients, dashEmail, dashRaw, demoRaw, viewAs } from "./access";
 import { TRACKED_PRICE } from "@/config/pricing";
@@ -102,7 +103,8 @@ export async function pageData(slug: string, opts: { sample?: boolean } = {}): P
     email,
     base,
     demo: false,
-    viewAs: null,
+    // a fixture run can be drawn as staff see it (fixture.ts); false everywhere else
+    viewAs: fixtureStaff() ? { by: "staff@fixture", expiresAt: "2099-01-01T00:00:00Z" } : null,
     raw,
     ws: buildWorkspace(raw, { plan: planShape(), sample: opts.sample, beta }),
     others: clients.filter((c) => c.slug !== slug).map((c) => ({ slug: c.slug, domain: c.domain })),

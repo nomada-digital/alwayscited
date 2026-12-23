@@ -1,16 +1,15 @@
 import Link from "next/link";
 
 import TierName from "@/components/TierName";
-import { actionFor } from "@/config/client-actions";
 import { type OnSiteBy, onSiteCopy } from "@/config/onsite";
+import { CONTENT_SECTION_NAME } from "@/lib/proof/content";
 import { CHECKS, type Audience, type ItemRow, type ProofView, checkTotals, effective, ownPage, passCount, passesAll, score, LEVEL_LABEL, sortGaps, strengths, wording } from "@/lib/proof/rules";
 
-import CopyBrief from "./CopyBrief";
+import ContentSection from "./ContentSection";
 import { fullDay } from "./Figures";
-import { ActionEdit, ItemEdit } from "./ProofEdit";
+import { ItemEdit } from "./ProofEdit";
 import SectorsBlock from "./SectorsBlock";
 
-const monthName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const where = (u: string) => { try { const x = new URL(u); return `${x.host.replace(/^www\./, "")}${x.pathname === "/" ? "" : x.pathname}`; } catch { return u; } };
 const LEVEL_PILL = { strong: "pill good", some_gaps: "pill warn", big_gaps: "pill bad" } as const;
 const KIND = { case_study: "Case study", testimonial: "Testimonial", review: "Review" } as const;
@@ -36,7 +35,7 @@ function Checks({ item, a }: { item: ItemRow; a: Audience }) {
   );
 }
 
-export default function ProofSection({ view, a, by, tier, base, slug, staff, tierCited, today, defaultMonth }: { view: ProofView; a: Audience; by: OnSiteBy; tier: string; base: string; slug: string; staff: boolean; tierCited: boolean; today: string; defaultMonth: string }) {
+export default function ProofSection({ view, a, by, tier, base, slug, staff, tierCited, today }: { view: ProofView; a: Audience; by: OnSiteBy; tier: string; base: string; slug: string; staff: boolean; tierCited: boolean; today: string }) {
   const w = wording(a);
   const c = onSiteCopy(by);
   const items = view.items;
@@ -45,13 +44,28 @@ export default function ProofSection({ view, a, by, tier, base, slug, staff, tie
   const totals = checkTotals(items);
   const gaps = sortGaps(view.gaps);
   const zero = gaps.filter((g) => g.proof_count === 0);
-  void tier; void today;
+  void tier;
+  // 23 Dec 2026: the month's suggestions, the same section as on Your plan. A tracking plan sees any that are released in
+  // full (they are part of alwaystracked), and otherwise the line about what the alwayscited plan adds, as before.
+  const doing = tierCited ? (
+    <ContentSection id="doing" actions={view.actions} site={view.onsite} slug={slug} base={base} staff={staff} today={today} />
+  ) : staff || view.actions.length ? (
+    <ContentSection id="doing" actions={view.actions} site={view.onsite} slug={slug} base={base} staff={staff} today={today} />
+  ) : (
+    <section className="dash-card" id="doing" aria-label={CONTENT_SECTION_NAME} style={{ marginTop: 16 }}>
+      <h2>{CONTENT_SECTION_NAME}</h2>
+      <p style={{ margin: "10px 0 0" }}>{c.upsell} <TierName tier="cited" /> plan. <Link href={`${base}/${slug}/plan`}>See your plan options</Link></p>
+    </section>
+  );
   if (!view.audit) {
     return (
-      <div className="dash-card empty" data-proof-empty>
-        <b>We have not read your site for this yet</b>
-        We read your site for {w.proof} and testimonials {c.notRead}, and will show what we find here.
-      </div>
+      <>
+        <div className="dash-card empty" data-proof-empty>
+          <b>We have not read your site for this yet</b>
+          We read your site for {w.proof} and testimonials {c.notRead}, and will show what we find here.
+        </div>
+        {view.actions.length || staff ? doing : null}
+      </>
     );
   }
   return (
@@ -138,38 +152,7 @@ export default function ProofSection({ view, a, by, tier, base, slug, staff, tie
 
       <SectorsBlock view={view} a={a} slug={slug} base={base} staff={staff} tierCited={tierCited} />
 
-      <section className="dash-card" id="doing" aria-label={by === "us" ? "What we are doing about it this month" : c.heading} style={{ marginTop: 16 }}>
-        <h2>{c.heading}</h2>
-        {tierCited && c.note ? <p className="intro">{c.note}</p> : null}
-        {tierCited ? (
-          <>
-            {view.actions.length ? (
-              <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0 }}>
-                {view.actions.map((x) => {
-                  const brief = x.brief_id ? actionFor(slug, x.brief_id)?.brief : null;
-                  return (
-                    <li key={x.id} style={{ borderTop: "1px solid var(--wash-line)", padding: "12px 0" }} data-proof-action>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                        <span className={x.status === "done" ? "pill good" : x.status === "with_you" ? "pill warn" : "pill accent"}>{c.status[x.status]}</span>
-                        <span className="faint" style={{ fontSize: 12 }}>{monthName(x.month)}</span>
-                        {x.needs_client && x.status !== "with_you" ? <span className="pill warn">{c.needsClient}</span> : null}
-                      </div>
-                      <div style={{ fontWeight: 600, marginTop: 6 }}>{x.title}</div>
-                      {x.detail ? <div className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>{x.detail}</div> : null}
-                      {brief ? <CopyBrief brief={brief} /> : null}
-                      {staff && x.internal_note ? <div className="banner warn" style={{ marginTop: 8, fontSize: 12.5 }}><span><b>Internal note:</b> {x.internal_note}</span></div> : null}
-                      {staff ? <ActionEdit action={x} slug={slug} base={base} defaultMonth={defaultMonth} /> : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="muted" style={{ margin: "10px 0 0" }}>{c.empty}</p>}
-            {staff ? <ActionEdit action={null} slug={slug} base={base} defaultMonth={defaultMonth} /> : null}
-          </>
-        ) : (
-          <p style={{ margin: "10px 0 0" }}>{c.upsell} <TierName tier="cited" /> plan. <Link href={`${base}/${slug}/plan`}>See your plan options</Link></p>
-        )}
-      </section>
+      {doing}
 
       <p className="faint" style={{ fontSize: 12.5, marginTop: 14 }} data-proof-footer>
         We read your site on {fullDay(view.audit.run_at.slice(0, 10))}: {view.audit.pages_read} pages, starting from your sitemap, covering your homepage, service pages and any case study, testimonial or review pages.

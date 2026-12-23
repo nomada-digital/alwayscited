@@ -7,25 +7,21 @@ import { type Audience, type ProofView, LEVEL_LABEL, checkTotals, sectorSummary,
 import { PlanBadge } from "./ProofSection";
 
 const PILL = { strong: "pill good", some_gaps: "pill warn", big_gaps: "pill bad" } as const;
-const monthName = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
  * The on-site opportunity (Danny, 20 Dec 2026: "For alwayscited it needs to exist somewhere as an on-site opportunity"):
- * on the Your plan pages, beside the on-site deliverable and Work completed. The score line, the four checks and this
- * month's actions, with the way into the full /proof page. A tracking plan sees the same card as an opportunity, with the
- * plan page's existing upgrade wording and no new price; the actions are the paid plan's, so they are not listed.
+ * on the Your plan pages, beside the on-site deliverable and Work completed. The score line and the four checks, with the
+ * way into the full /proof page. A tracking plan sees the same card as an opportunity, with the plan page's existing
+ * upgrade wording and no new price. The month's suggestions have their own section above it (ContentSection, 23 Dec 2026).
  * Renders nothing before the first audit (the page then has nothing to say about it).
  */
-export default function OnSiteCard({ view, a, by, paid, today, proofHref, plansHref }: { view: ProofView; a: Audience; by: OnSiteBy; paid: boolean; today: string; proofHref: string; plansHref: string }) {
+export default function OnSiteCard({ view, a, by, paid, proofHref, plansHref }: { view: ProofView; a: Audience; by: OnSiteBy; paid: boolean; proofHref: string; plansHref: string }) {
   if (!view.audit) return null;
   const s = summary(view, a);
   const w = wording(a);
   const c = onSiteCopy(by);
   const totals = checkTotals(view.items);
-  const thisMonth = `${today.slice(0, 7)}-01`;
-  const actions = view.actions.filter((x) => x.month === thisMonth);
   const sectorLine = sectorSummary(view.sectors, a);
-  const shown = actions.length ? actions : view.actions.filter((x) => x.month === view.actions[0]?.month);
   return (
     <section className="dash-card" id="on-site" aria-label="On-site opportunity" data-on-site-card>
       <div className="dash-card-head">
@@ -52,22 +48,7 @@ export default function OnSiteCard({ view, a, by, paid, today, proofHref, plansH
           ))}
         </div>
       ) : null}
-      {paid ? (
-        <div style={{ marginTop: 14 }}>
-          <h3 className="dash-micro" style={{ margin: "0 0 6px" }}>{shown.length ? `${c.listHeading}: ${monthName(shown[0]!.month)}` : c.listHeading}</h3>
-          {c.note ? <p className="muted" style={{ margin: "0 0 8px", fontSize: 13.5 }}>{c.note}</p> : null}
-          {shown.length ? (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {shown.map((x) => (
-                <li key={x.id} style={{ borderTop: "1px solid var(--wash-line)", padding: "9px 0", display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }} data-on-site-action>
-                  <span className={x.status === "done" ? "pill good" : x.status === "with_you" ? "pill warn" : "pill accent"}>{c.status[x.status]}</span>
-                  <span style={{ fontWeight: 600, flex: "1 1 260px" }}>{x.title}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{c.empty}</p>}
-        </div>
-      ) : (
+      {paid ? null : (
         <p style={{ margin: "14px 0 0" }}>{c.upsell} <TierName tier="cited" /> plan. <Link href={plansHref}>See your plan options</Link></p>
       )}
     </section>
